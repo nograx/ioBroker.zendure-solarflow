@@ -506,6 +506,31 @@ export class ZenIobDevice {
           }
         }
 
+        // Never discharges the battery for feed-in: like feedInSolarOnly, but also at or below 50 W solar input
+        // (no feed-in at all then). AC-only devices (no solar input) only charge then.
+        const disableDischargeStateId = `${productKey}.${deviceKey}.adapterAutomation.disableDischarge`;
+        await this.adapter?.extendObject(disableDischargeStateId, {
+          type: "state",
+          common: {
+            name: {
+              de: "Akku nicht entladen (nur Solarleistung einspeisen, sonst keine Einspeisung)",
+              en: "Don't discharge battery (feed in solar input only, otherwise no feed-in)",
+            },
+            type: "boolean",
+            desc: "Feeds in at most the current solar input while it is above 50 W, and nothing at or below 50 W (e.g. at night). Charging is still possible",
+            role: "switch",
+            read: true,
+            write: true,
+            def: false,
+          },
+          native: {},
+        });
+
+        const currentDisableDischarge = await this.adapter?.getStateAsync(disableDischargeStateId);
+        if (currentDisableDischarge?.val == null) {
+          await this.adapter?.setState(disableDischargeStateId, false, true);
+        }
+
         // AC-only devices always charge from surplus; devices with their own solar input only if allowed here.
         if (this.canChargeByAc && !this.isAcOnly) {
           const acChargingAllowedStateId = `${productKey}.${deviceKey}.adapterAutomation.acChargingAllowed`;

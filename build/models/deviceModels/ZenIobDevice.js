@@ -228,7 +228,7 @@ class ZenIobDevice {
     }
   }
   async createSolarFlowStates() {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F;
     const productKey = this.productKey.replace(this.adapter.FORBIDDEN_CHARS, "");
     const deviceKey = this.deviceKey.replace(this.adapter.FORBIDDEN_CHARS, "");
     this.adapter.log.debug(
@@ -447,9 +447,30 @@ class ZenIobDevice {
             await ((_s = this.adapter) == null ? void 0 : _s.setState(feedInSolarOnlyStateId, false, true));
           }
         }
+        const disableDischargeStateId = `${productKey}.${deviceKey}.adapterAutomation.disableDischarge`;
+        await ((_t = this.adapter) == null ? void 0 : _t.extendObject(disableDischargeStateId, {
+          type: "state",
+          common: {
+            name: {
+              de: "Akku nicht entladen (nur Solarleistung einspeisen, sonst keine Einspeisung)",
+              en: "Don't discharge battery (feed in solar input only, otherwise no feed-in)"
+            },
+            type: "boolean",
+            desc: "Feeds in at most the current solar input while it is above 50 W, and nothing at or below 50 W (e.g. at night). Charging is still possible",
+            role: "switch",
+            read: true,
+            write: true,
+            def: false
+          },
+          native: {}
+        }));
+        const currentDisableDischarge = await ((_u = this.adapter) == null ? void 0 : _u.getStateAsync(disableDischargeStateId));
+        if ((currentDisableDischarge == null ? void 0 : currentDisableDischarge.val) == null) {
+          await ((_v = this.adapter) == null ? void 0 : _v.setState(disableDischargeStateId, false, true));
+        }
         if (this.canChargeByAc && !this.isAcOnly) {
           const acChargingAllowedStateId = `${productKey}.${deviceKey}.adapterAutomation.acChargingAllowed`;
-          await ((_t = this.adapter) == null ? void 0 : _t.extendObject(acChargingAllowedStateId, {
+          await ((_w = this.adapter) == null ? void 0 : _w.extendObject(acChargingAllowedStateId, {
             type: "state",
             common: {
               name: {
@@ -465,14 +486,14 @@ class ZenIobDevice {
             },
             native: {}
           }));
-          const currentAcChargingAllowed = await ((_u = this.adapter) == null ? void 0 : _u.getStateAsync(acChargingAllowedStateId));
+          const currentAcChargingAllowed = await ((_x = this.adapter) == null ? void 0 : _x.getStateAsync(acChargingAllowedStateId));
           if ((currentAcChargingAllowed == null ? void 0 : currentAcChargingAllowed.val) == null) {
-            await ((_v = this.adapter) == null ? void 0 : _v.setState(acChargingAllowedStateId, false, true));
+            await ((_y = this.adapter) == null ? void 0 : _y.setState(acChargingAllowedStateId, false, true));
           }
         }
         if (this.isAcOnly) {
           const disableAcChargingStateId = `${productKey}.${deviceKey}.adapterAutomation.disableAcCharging`;
-          await ((_w = this.adapter) == null ? void 0 : _w.extendObject(disableAcChargingStateId, {
+          await ((_z = this.adapter) == null ? void 0 : _z.extendObject(disableAcChargingStateId, {
             type: "state",
             common: {
               name: {
@@ -488,12 +509,12 @@ class ZenIobDevice {
             },
             native: {}
           }));
-          const currentDisableAcCharging = await ((_x = this.adapter) == null ? void 0 : _x.getStateAsync(disableAcChargingStateId));
+          const currentDisableAcCharging = await ((_A = this.adapter) == null ? void 0 : _A.getStateAsync(disableAcChargingStateId));
           if ((currentDisableAcCharging == null ? void 0 : currentDisableAcCharging.val) == null) {
-            await ((_y = this.adapter) == null ? void 0 : _y.setState(disableAcChargingStateId, false, true));
+            await ((_B = this.adapter) == null ? void 0 : _B.setState(disableAcChargingStateId, false, true));
           }
         }
-        await ((_z = this.adapter) == null ? void 0 : _z.extendObject(`${productKey}.${deviceKey}.adapterAutomation.lastCalibration`, {
+        await ((_C = this.adapter) == null ? void 0 : _C.extendObject(`${productKey}.${deviceKey}.adapterAutomation.lastCalibration`, {
           type: "state",
           common: {
             name: {
@@ -508,7 +529,7 @@ class ZenIobDevice {
           },
           native: {}
         }));
-        await ((_A = this.adapter) == null ? void 0 : _A.extendObject(`${productKey}.${deviceKey}.adapterAutomation.timeSinceLastCalibration`, {
+        await ((_D = this.adapter) == null ? void 0 : _D.extendObject(`${productKey}.${deviceKey}.adapterAutomation.timeSinceLastCalibration`, {
           type: "state",
           common: {
             name: {
@@ -527,7 +548,7 @@ class ZenIobDevice {
       }
     }
     if (this.isZenSdkSupported) {
-      await ((_B = this.adapter) == null ? void 0 : _B.extendObject(`${productKey}.${deviceKey}.settings`, {
+      await ((_E = this.adapter) == null ? void 0 : _E.extendObject(`${productKey}.${deviceKey}.settings`, {
         type: "channel",
         common: {
           name: {
@@ -570,7 +591,7 @@ class ZenIobDevice {
       await this.syncZenSdkPollingSchedule();
     }
     if (this.adapter.config.useCalculation) {
-      await ((_C = this.adapter) == null ? void 0 : _C.extendObject(`${productKey}.${deviceKey}.calculations`, {
+      await ((_F = this.adapter) == null ? void 0 : _F.extendObject(`${productKey}.${deviceKey}.calculations`, {
         type: "channel",
         common: {
           name: {

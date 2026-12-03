@@ -48,6 +48,8 @@ const MIN_IDLE_BEFORE_CHARGE_MIN_MS = 5 * 1000;
 // A device with '<device>.adapterAutomation.feedInSolarOnly' set feeds in at most its current solar input, so it
 // doesn't discharge its battery - but only while its solar input is above this threshold (W). At or below it
 // (e.g. at night) the cap doesn't apply and the device may feed in from its battery as usual.
+// '<device>.adapterAutomation.disableDischarge' applies the same cap above this threshold, but blocks feed-in
+// entirely at or below it, so the battery is never discharged for feed-in.
 const SOLAR_ONLY_THRESHOLD_W = 50;
 
 // Rate limit for feed-in adjustments: only applied when the adjustment reverses direction compared to the
@@ -206,6 +208,11 @@ interface IAutomationDeviceState {
    * (see applyMaxLimit).
    */
   feedInSolarOnly: boolean;
+  /**
+   * Whether this device's 'adapterAutomation.disableDischarge' switch is on, refreshed once per cycle: like
+   * feedInSolarOnly, but its maxLimit is 0 at or below SOLAR_ONLY_THRESHOLD_W (see applyMaxLimit).
+   */
+  disableDischarge: boolean;
   /** Device's 'name' state, refreshed by updateAutomationDeviceMetrics; empty until first read. */
   name: string;
   soc: number;
@@ -215,8 +222,9 @@ interface IAutomationDeviceState {
   /** Max output limit from (suggested) inverseMaxPower, refreshed by updateAutomationDeviceMetrics. */
   configuredMaxLimit: number;
   /**
-   * Effective max output limit: configuredMaxLimit, capped at the solar input if feedInSolarOnly is set and the
-   * solar input is above SOLAR_ONLY_THRESHOLD_W.
+   * Effective max output limit: configuredMaxLimit, capped at the solar input if feedInSolarOnly or
+   * disableDischarge is set and the solar input is above SOLAR_ONLY_THRESHOLD_W; 0 with disableDischarge at or
+   * below it.
    */
   maxLimit: number;
   /** Highest acceptable charge power (W); from the device's reported 'chargeMaxLimit', or maxInputLimit if not (yet) reported. */
@@ -315,6 +323,7 @@ const getDeviceState = (device: ZenIobDevice): IAutomationDeviceState => {
       acChargingAllowed: false,
       disableAcCharging: false,
       feedInSolarOnly: false,
+      disableDischarge: false,
       name: "",
       soc: 0,
       minSoc: 0,
@@ -629,10 +638,20 @@ const isFeedInSolarOnly = async (adapter: ZendureSolarflow, device: ZenIobDevice
   return state?.val === true;
 };
 
-// Sets the effective maxLimit from configuredMaxLimit: with feedInSolarOnly and a solar input above
-// SOLAR_ONLY_THRESHOLD_W, capped at the current solar input. At or below the threshold the battery may be used.
+const isDischargeDisabled = async (adapter: ZendureSolarflow, device: ZenIobDevice): Promise<boolean> => {
+  const state = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.disableDischarge`);
+  return state?.val === true;
+};
+
+// Sets the effective maxLimit from configuredMaxLimit: with feedInSolarOnly or disableDischarge and a solar input
+// above SOLAR_ONLY_THRESHOLD_W, capped at the current solar input. At or below the threshold the battery may be
+// used with feedInSolarOnly, while disableDischarge blocks feed-in entirely (maxLimit 0, charging still possible).
 const applyMaxLimit = (state: IAutomationDeviceState): void => {
-  if (!state.feedInSolarOnly || state.solarInputPower <= SOLAR_ONLY_THRESHOLD_W) {
+  if (state.disableDischarge && state.solarInputPower <= SOLAR_ONLY_THRESHOLD_W) {
+    state.maxLimit = 0;
+    return;
+  }
+  if ((!state.feedInSolarOnly && !state.disableDischarge) || state.solarInputPower <= SOLAR_ONLY_THRESHOLD_W) {
     state.maxLimit = state.configuredMaxLimit;
     return;
   }
@@ -868,6 +887,7 @@ export const updateAutomationDeviceMetrics = async (adapter: ZendureSolarflow): 
     state.chargeMaxLimit = chargeMaxLimitState?.val != null ? Number(chargeMaxLimitState.val) : device.maxInputLimit;
 
     state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
+    state.disableDischarge = await isDischargeDisabled(adapter, device);
     applyMaxLimit(state);
 
     if (canFeedIn(state) !== couldFeedIn) {
@@ -1115,6 +1135,7 @@ export const runZeroFeedInAutomation = async (
       }
       state.acChargingAllowed = await isAcChargingAllowed(adapter, device);
       state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
+      state.disableDischarge = await isDischargeDisabled(adapter, device);
 
       const solarInputPowerState = await adapter.getStateAsync(`${id}.solarInputPower`);
       state.solarInputPower = solarInputPowerState?.val != null ? Number(solarInputPowerState.val) : 0;
@@ -1867,6 +1888,9 @@ export const runZeroFeedInAutomation = async (
       }
       if (isAtMinSoc(state)) {
         return "atMinSoc";
+      }
+      if (state.maxLimit <= 0 && state.disableDischarge) {
+        return "dischargeDisabled";
       }
       if (state.maxLimit <= 0) {
         return "noOutputHeadroom";

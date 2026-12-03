@@ -12,7 +12,8 @@ export type DeviceTask =
   | "idle"
   | "atMinSoc"
   | "noOutputHeadroom"
-  | "calibrating";
+  | "calibrating"
+  | "dischargeDisabled";
 
 type StatusLanguage = "en" | "de";
 
@@ -35,6 +36,7 @@ const DEVICE_TASK_CODES: Record<DeviceTask, number> = {
   atMinSoc: 100,
   noOutputHeadroom: 110,
   calibrating: 120,
+  dischargeDisabled: 130,
 };
 
 // Labels for the status codes, in the ioBroker system language (English fallback). Deliberately without power
@@ -63,6 +65,7 @@ const DEVICE_STATUS_TEXTS: Record<
       atMinSoc: "Idle, battery at minimum SOC",
       noOutputHeadroom: "Idle, no output power available",
       calibrating: "Idle, SOC calibration running",
+      dischargeDisabled: "Idle, battery discharge disabled",
     },
     leadSuffix: " (lead device)",
     automationDisabled: "Automation disabled globally",
@@ -83,6 +86,7 @@ const DEVICE_STATUS_TEXTS: Record<
       atMinSoc: "Inaktiv, Akku auf minimalem SOC",
       noOutputHeadroom: "Inaktiv, keine Ausgangsleistung verfügbar",
       calibrating: "Inaktiv, SOC-Kalibrierung läuft",
+      dischargeDisabled: "Inaktiv, Entladen des Akkus deaktiviert",
     },
     leadSuffix: " (führendes Gerät)",
     automationDisabled: "Automatisierung global deaktiviert",

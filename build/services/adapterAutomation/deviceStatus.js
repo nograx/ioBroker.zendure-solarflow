@@ -40,7 +40,8 @@ const DEVICE_TASK_CODES = {
   idle: 90,
   atMinSoc: 100,
   noOutputHeadroom: 110,
-  calibrating: 120
+  calibrating: 120,
+  dischargeDisabled: 130
 };
 const DEVICE_STATUS_TEXTS = {
   en: {
@@ -56,7 +57,8 @@ const DEVICE_STATUS_TEXTS = {
       idle: "Idle",
       atMinSoc: "Idle, battery at minimum SOC",
       noOutputHeadroom: "Idle, no output power available",
-      calibrating: "Idle, SOC calibration running"
+      calibrating: "Idle, SOC calibration running",
+      dischargeDisabled: "Idle, battery discharge disabled"
     },
     leadSuffix: " (lead device)",
     automationDisabled: "Automation disabled globally",
@@ -76,7 +78,8 @@ const DEVICE_STATUS_TEXTS = {
       idle: "Inaktiv",
       atMinSoc: "Inaktiv, Akku auf minimalem SOC",
       noOutputHeadroom: "Inaktiv, keine Ausgangsleistung verf\xFCgbar",
-      calibrating: "Inaktiv, SOC-Kalibrierung l\xE4uft"
+      calibrating: "Inaktiv, SOC-Kalibrierung l\xE4uft",
+      dischargeDisabled: "Inaktiv, Entladen des Akkus deaktiviert"
     },
     leadSuffix: " (f\xFChrendes Ger\xE4t)",
     automationDisabled: "Automatisierung global deaktiviert",

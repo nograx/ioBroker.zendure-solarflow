@@ -107,6 +107,7 @@ const getDeviceState = (device) => {
       acChargingAllowed: false,
       disableAcCharging: false,
       feedInSolarOnly: false,
+      disableDischarge: false,
       name: "",
       soc: 0,
       minSoc: 0,
@@ -275,8 +276,16 @@ const isFeedInSolarOnly = async (adapter, device) => {
   const state = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.feedInSolarOnly`);
   return (state == null ? void 0 : state.val) === true;
 };
+const isDischargeDisabled = async (adapter, device) => {
+  const state = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.disableDischarge`);
+  return (state == null ? void 0 : state.val) === true;
+};
 const applyMaxLimit = (state) => {
-  if (!state.feedInSolarOnly || state.solarInputPower <= SOLAR_ONLY_THRESHOLD_W) {
+  if (state.disableDischarge && state.solarInputPower <= SOLAR_ONLY_THRESHOLD_W) {
+    state.maxLimit = 0;
+    return;
+  }
+  if (!state.feedInSolarOnly && !state.disableDischarge || state.solarInputPower <= SOLAR_ONLY_THRESHOLD_W) {
     state.maxLimit = state.configuredMaxLimit;
     return;
   }
@@ -404,6 +413,7 @@ const updateAutomationDeviceMetrics = async (adapter) => {
     const chargeMaxLimitState = await adapter.getStateAsync(`${id}.chargeMaxLimit`);
     state.chargeMaxLimit = (chargeMaxLimitState == null ? void 0 : chargeMaxLimitState.val) != null ? Number(chargeMaxLimitState.val) : device.maxInputLimit;
     state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
+    state.disableDischarge = await isDischargeDisabled(adapter, device);
     applyMaxLimit(state);
     if (canFeedIn(state) !== couldFeedIn) {
       adapter.log.debug(
@@ -534,6 +544,7 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       }
       state.acChargingAllowed = await isAcChargingAllowed(adapter, device);
       state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
+      state.disableDischarge = await isDischargeDisabled(adapter, device);
       const solarInputPowerState = await adapter.getStateAsync(`${id}.solarInputPower`);
       state.solarInputPower = (solarInputPowerState == null ? void 0 : solarInputPowerState.val) != null ? Number(solarInputPowerState.val) : 0;
       applyMaxLimit(state);
@@ -999,6 +1010,9 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       }
       if (isAtMinSoc(state)) {
         return "atMinSoc";
+      }
+      if (state.maxLimit <= 0 && state.disableDischarge) {
+        return "dischargeDisabled";
       }
       if (state.maxLimit <= 0) {
         return "noOutputHeadroom";
