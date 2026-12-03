@@ -9,8 +9,21 @@
         ]
       }
     },
-    "version": "6.4.2",
+    "version": "6.5.0",
     "news": {
+      "6.5.0": {
+        "en": "Adapter automation: New per-device state `disableDischarge` to block feeding in from the battery entirely - like `feedInSolarOnly`, but also at or below 50 W solar input (e.g. at night); charging is still possible",
+        "de": "Adapterautomatik: Neuer Gerätestatus `DisableDischarge“, der die Akkuzufuhr komplett sperrt — wie `FeedInSolarOnly`, aber auch bei oder unter 50 W Solareingang (z. B. nachts); Laden ist immer noch möglich",
+        "ru": "Автоматизация адаптера: новое состояние для каждого устройства «DisableDischarge», полностью блокирующее питание от батареи (например, FeedInsolarOnly), но также при солнечной энергии мощностью 50 Вт или ниже (например, ночью); зарядка все еще возможна",
+        "pt": "Automação do adaptador: novo estado `DisableDischarge` para bloquear totalmente a alimentação da bateria - como `FeedInSolarOnly`, mas também com entrada solar de 50 W (p. ex., à noite); ainda é possível carregar",
+        "nl": "Automatisering van de adapter: nieuwe status 'DisableDischarge' per apparaat om de toevoer van de batterij volledig te blokkeren, zoals `FeedInsolarOnly`, maar ook bij of minder dan 50 W zonne-energie (bijvoorbeeld's nachts); opladen is nog steeds mogelijk",
+        "fr": "Automatisation de l'adaptateur : nouvel état « DisableDischarge » par appareil pour bloquer complètement l'alimentation de la batterie, comme « FeedInsolarOnly », mais aussi à 50 W d'énergie solaire ou moins (la nuit, par exemple) ; la recharge est toujours possible",
+        "it": "Adattatore automatico: nuovo stato «DisableDischarge» per bloccare completamente l'ingresso della batteria, come «FeedInsolarOnly», ma anche meno di 50 W (ad es. di notte); la ricarica è ancora possibile",
+        "es": "Automatización del adaptador: nuevo estado por dispositivo «DisableDischarge» para bloquear por completo la alimentación de la batería, como «FeedInSolarOnly», pero también con una entrada solar de 50 W o menos (por ejemplo, de noche); aún es posible cargarlo",
+        "pl": "Automatyzacja adaptera: Nowy stan „DisableCharge” dla każdego urządzenia, aby całkowicie zablokować zasilanie z akumulatora - jak „tylko zasilanie słoneczne”, ale także przy wejściu słonecznym 50 W lub poniżej (np. w nocy); ładowanie jest nadal możliwe",
+        "uk": "Автоматизація адаптера: новий стан для кожного пристрою `DisableDischarge` для повного блокування подачі від акумулятора - наприклад, `FeedinSolarOnly`, але також на сонячному вході 50 Вт або нижче (наприклад, вночі); зарядка все ще можлива",
+        "zh-cn": "适配器自动化：新的每台设备状态 “disableDischarge” 可完全阻止电池供电，例如 “FeedinSolarOnly”，但也可以在太阳能输入功率低于50 W（例如夜间）时充电；仍然可以充电"
+      },
       "6.4.2": {
         "en": "zenSDK: Disable HTTP keep-alive for local requests to avoid reusing connections closed by the device. Requests can still time out if a device is unavailable or responds too slowly.",
         "de": "ZenSDK: Deaktivieren Sie HTTP-Keep-Alive für lokale Anfragen. Auch wenn ein Gerät nicht verfügbar ist oder zu langsam reagiert.",
@@ -88,19 +101,6 @@
         "pl": "Automatyzacja adaptera: Urządzenie z kalibracją SOC („SocStatus” to 1) jest usuwane z zasilania (nowy kod stanu „120”)\nAutomatyzacja adaptera: nowe stany dla każdego urządzenia „LastCalibration” (ustawiane, gdy urządzenie osiągnie 100% SOC) i „TimesInCelastCalibration” (dni i godziny od tego czasu)",
         "uk": "Автоматизація адаптера: пристрій, який виконує калібрування SOC (`SocStatus` дорівнює 1), видаляється з подачі (новий код стану `120`)\nАвтоматизація адаптера: нові для кожного пристрою стану `LastCalibration` (встановлюється, коли пристрій досягає 100% SOC) та `TimesInceLastCalibration` (дні та години з того часу)",
         "zh-cn": "适配器自动化：运行其 SOC 校准（`socStatus` 为 1）的设备已从馈电中移除（新状态码 `120`）\n适配器自动化：新的每台设备状态 “LastCalibration”（在设备达到 100% SOC 时设置）和 “timeIncelastCalibration”（自那以后的天数和小时数）"
-      },
-      "6.2.1": {
-        "en": "`disableAcCharging` should only be created on AC only devices (like SF 2400AC)",
-        "de": "`DisableACCharging` sollte nur auf AC-Geräten (wie SF 2400AC) erstellt werden",
-        "ru": "«DisableAccharging» следует создавать только на устройствах, работающих только с переменным током (например, SF 2400AC)",
-        "pt": "`disableACCharging` só deve ser criado em dispositivos AC (como SF 2400AC)",
-        "nl": "`DisableAcCharging` mag alleen worden aangemaakt op apparaten met alleen wisselstroom (zoals SF 2400AC)",
-        "fr": "`DisableAcCharging` ne doit être créé que sur des appareils AC (comme le SF 2400AC)",
-        "it": "`DisableAccharging` va creato solo su dispositivi AC (come SF 2400AC)",
-        "es": "`DisableAcCharging` solo debe crearse en dispositivos AC (como el SF 2400 AC)",
-        "pl": "`DisableAccharging` powinno być tworzone tylko na urządzeniach AC (takich jak SF 2400AC)",
-        "uk": "`DisableAcharging` слід створювати лише на пристроях змінного струму (наприклад, SF 2400AC)",
-        "zh-cn": "`disableAcCharging`只能在仅限交流电的设备上创建（比如 SF 2400AC）"
       }
     },
     "titleLang": {

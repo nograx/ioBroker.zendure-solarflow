@@ -179,7 +179,7 @@ For more details and for information on how to disable error reporting, see the 
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 6.5.0 (2026-12-03)
 
 - Adapter automation: New per-device state `disableDischarge` to block feeding in from the battery entirely - like `feedInSolarOnly`, but also at or below 50 W solar input (e.g. at night); charging is still possible
 
@@ -201,12 +201,6 @@ For more details and for information on how to disable error reporting, see the 
 
 - Adapter automation: Fixed energy being moved from one battery into another - battery feed-in of a device was counted as surplus, so AC-only devices charged from it
 - Adapter automation: A charge keep-alive alone no longer keeps surplus charging running without a confirmed surplus, so it is released after 3 minutes as intended
-
-### 6.3.1 (2026-11-09)
-
-- Smart Meter 3CT announced via mDNS as `smartMeter3CT-S` is now auto-created
-- Solarflow 3000 Mix AC+, 4000 Mix AC+ and 4000 Mix Pro: `acMode` is no longer reset to 0 by the device automation (standby via zenSDK, and HEMS initialization)
-- zenSDK devices: New control state `control.chargeMaxLimit` to set the highest acceptable charge power (100 W up to the device's maximum input power)
 
 For older changes see [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
