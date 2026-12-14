@@ -25,7 +25,7 @@ export class Sf800Plus extends ZenSdkIobDevice {
 
   public async setAcMode(acMode: number): Promise<void> {
     if (this.productKey && this.deviceKey) {
-      if (acMode >= 0 && acMode <= 3) {
+      if (acMode == 1 || acMode == 2) {
         this.updateProperty("acMode", acMode);
 
         // Check if device is HUB, then check if smartMode is false - if so send a warning to log!
@@ -37,7 +37,9 @@ export class Sf800Plus extends ZenSdkIobDevice {
           );
         }
       } else {
-        this.adapter.log.error(`[setAcMode] AC mode must be a value between 0 and 3!`);
+        this.adapter.log.error(
+          `[setAcMode] AC mode must be 1 (AC input mode) or 2 (AC output mode), zenSDK doesn't accept ${acMode}!`,
+        );
       }
     }
   }

@@ -36,7 +36,7 @@ class Sf2400AcPlus extends import_ZenSdkIobDevice.ZenSdkIobDevice {
   }
   async setAcMode(acMode) {
     if (this.productKey && this.deviceKey) {
-      if (acMode >= 0 && acMode <= 3) {
+      if (acMode == 1 || acMode == 2) {
         this.updateProperty("acMode", acMode);
         const smartMode = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.control.smartMode`);
         if (smartMode && !smartMode.val) {
@@ -45,7 +45,9 @@ class Sf2400AcPlus extends import_ZenSdkIobDevice.ZenSdkIobDevice {
           );
         }
       } else {
-        this.adapter.log.error(`[setAcMode] AC mode must be a value between 0 and 3!`);
+        this.adapter.log.error(
+          `[setAcMode] AC mode must be 1 (AC input mode) or 2 (AC output mode), zenSDK doesn't accept ${acMode}!`
+        );
       }
     }
   }

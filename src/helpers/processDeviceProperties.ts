@@ -327,7 +327,10 @@ export const processDeviceProperties = async (
 
   if (properties?.acMode != null) {
     statesToSet.set("acMode", properties.acMode);
-    controlStatesToSet.set("acMode", properties.acMode);
+    // zenSDK only accepts acMode 1 and 2, so 0 is no valid value of their control state (only shown in 'acMode')
+    if (!(device.isZenSdkSupported && properties.acMode == 0)) {
+      controlStatesToSet.set("acMode", properties.acMode);
+    }
   }
 
   if (properties?.hyperTmp != null) {

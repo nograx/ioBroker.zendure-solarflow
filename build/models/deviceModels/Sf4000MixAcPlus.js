@@ -33,7 +33,7 @@ class Sf4000MixAcPlus extends import_ZenSdkIobDevice.ZenSdkIobDevice {
   // This device uses a 24V battery pack, half the 48V systems the base thresholds are tuned for.
   lowVoltageThreshold = 23.05;
   lowVoltageRecoveryThreshold = 23.75;
-  // acMode must not be reset to 0 on this device (neither in standby nor on HEMS init).
+  // acMode must not be reset to 0 on this device on HEMS init (via zenSDK, acMode is never reset to 0).
   resetAcModeToZero = false;
   controlStates = [...import_sharedControlStates.sharedControlStates, ...import_solarflow4000MixAcPlusControlStates.solarflow4000MixAcPlusControlStates];
   constructor(_adapter, _productKey, _deviceKey, _productName, _deviceName, _zenHaDeviceDetails) {
@@ -41,7 +41,7 @@ class Sf4000MixAcPlus extends import_ZenSdkIobDevice.ZenSdkIobDevice {
   }
   async setAcMode(acMode) {
     if (this.productKey && this.deviceKey) {
-      if (acMode >= 0 && acMode <= 3) {
+      if (acMode == 1 || acMode == 2) {
         this.updateProperty("acMode", acMode);
         const smartMode = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.control.smartMode`);
         if (smartMode && !smartMode.val) {
@@ -50,7 +50,9 @@ class Sf4000MixAcPlus extends import_ZenSdkIobDevice.ZenSdkIobDevice {
           );
         }
       } else {
-        this.adapter.log.error(`[setAcMode] AC mode must be a value between 0 and 3!`);
+        this.adapter.log.error(
+          `[setAcMode] AC mode must be 1 (AC input mode) or 2 (AC output mode), zenSDK doesn't accept ${acMode}!`
+        );
       }
     }
   }

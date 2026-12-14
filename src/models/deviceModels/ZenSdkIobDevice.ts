@@ -27,7 +27,6 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
     );
   }
 
-  private resetAcModeTimeout?: ioBroker.Timeout;
   private resetSmartModeInterval?: ioBroker.Interval;
 
   /**
@@ -54,11 +53,6 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
   ): Promise<void> {
     if (this.productKey && this.deviceKey) {
       this.adapter.log.debug(`[setDeviceAutomationInOutLimit] Set device Automation limit to ${limit}!`);
-
-      if (this.resetAcModeTimeout) {
-        this.adapter.clearTimeout(this.resetAcModeTimeout);
-        this.resetAcModeTimeout = undefined;
-      }
 
       if (this.resetSmartModeInterval) {
         this.adapter.clearInterval(this.resetSmartModeInterval);
@@ -159,14 +153,8 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
             results.push(await this.updateProperty("inputLimit", 0));
           }
 
-          if (this.resetAcModeToZero) {
-            this.resetAcModeTimeout = this.adapter.setTimeout(async () => {
-              this.resetAcModeTimeout = undefined;
-              if (currentAcMode && currentAcMode.val != 0) {
-                results.push(await this.updateProperty("acMode", 0));
-              }
-            }, 2000);
-          }
+          // acMode is deliberately kept as it is in standby: zenSDK only accepts acMode 1 and 2, and with acMode 0
+          // some devices (e.g. Solarflow 2400 AC+) charge from the grid at chargeMaxLimit despite inputLimit 0.
 
           // smartMode is deliberately left on in standby (no longer reset to 0).
           // // Keep smartMode on for a while after idling, so a brief standby doesn't immediately turn it off again

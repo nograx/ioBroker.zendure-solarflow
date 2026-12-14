@@ -109,8 +109,8 @@ class ZenIobDevice {
   /** Whether minSoc, socSet and inverseMaxPower are sent again ~10s after HEMS mode was initialized. */
   resendSettingsAfterHemsInit = false;
   /**
-   * Whether acMode may be reset to 0 by the device automation: in standby (limit 0) via zenSDK, and when HEMS
-   * control is initialized (see sendHemsEpSetpoint).
+   * Whether acMode may be reset to 0 when HEMS control is initialized (see sendHemsEpSetpoint). Via zenSDK, acMode
+   * is never reset to 0 (see ZenSdkIobDevice.setDeviceAutomationInOutLimit).
    */
   resetAcModeToZero = true;
   zenSdkErrorCount = 0;

@@ -36,7 +36,6 @@ class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
       _zenHaDeviceDetails
     );
   }
-  resetAcModeTimeout;
   resetSmartModeInterval;
   /**
    * smartMode may only be turned off when it is still on, solar input is below 50 W
@@ -56,10 +55,6 @@ class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
   async setDeviceAutomationInOutLimit(limit) {
     if (this.productKey && this.deviceKey) {
       this.adapter.log.debug(`[setDeviceAutomationInOutLimit] Set device Automation limit to ${limit}!`);
-      if (this.resetAcModeTimeout) {
-        this.adapter.clearTimeout(this.resetAcModeTimeout);
-        this.resetAcModeTimeout = void 0;
-      }
       if (this.resetSmartModeInterval) {
         this.adapter.clearInterval(this.resetSmartModeInterval);
         this.resetSmartModeInterval = void 0;
@@ -135,14 +130,6 @@ class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
           }
           if (currentInputLimit && currentInputLimit.val != 0) {
             results.push(await this.updateProperty("inputLimit", 0));
-          }
-          if (this.resetAcModeToZero) {
-            this.resetAcModeTimeout = this.adapter.setTimeout(async () => {
-              this.resetAcModeTimeout = void 0;
-              if (currentAcMode && currentAcMode.val != 0) {
-                results.push(await this.updateProperty("acMode", 0));
-              }
-            }, 2e3);
           }
         }
         const success = results.every((result) => result === true);

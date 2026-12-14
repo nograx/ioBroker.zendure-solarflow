@@ -14,7 +14,7 @@ export class Sf4000MixPro extends ZenSdkIobDevice {
   lowVoltageThreshold = 23.05;
   lowVoltageRecoveryThreshold = 23.75;
 
-  // acMode must not be reset to 0 on this device (neither in standby nor on HEMS init).
+  // acMode must not be reset to 0 on this device on HEMS init (via zenSDK, acMode is never reset to 0).
   protected readonly resetAcModeToZero = false;
 
   controlStates = [...sharedControlStates, ...solarflow4000MixProControlStates];
@@ -32,7 +32,7 @@ export class Sf4000MixPro extends ZenSdkIobDevice {
 
   public async setAcMode(acMode: number): Promise<void> {
     if (this.productKey && this.deviceKey) {
-      if (acMode >= 0 && acMode <= 3) {
+      if (acMode == 1 || acMode == 2) {
         this.updateProperty("acMode", acMode);
 
         // Check if device is HUB, then check if smartMode is false - if so send a warning to log!
@@ -44,7 +44,9 @@ export class Sf4000MixPro extends ZenSdkIobDevice {
           );
         }
       } else {
-        this.adapter.log.error(`[setAcMode] AC mode must be a value between 0 and 3!`);
+        this.adapter.log.error(
+          `[setAcMode] AC mode must be 1 (AC input mode) or 2 (AC output mode), zenSDK doesn't accept ${acMode}!`,
+        );
       }
     }
   }

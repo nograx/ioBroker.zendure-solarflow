@@ -276,7 +276,9 @@ const processDeviceProperties = async (device, properties, isSolarFlow) => {
   }
   if ((properties == null ? void 0 : properties.acMode) != null) {
     statesToSet.set("acMode", properties.acMode);
-    controlStatesToSet.set("acMode", properties.acMode);
+    if (!(device.isZenSdkSupported && properties.acMode == 0)) {
+      controlStatesToSet.set("acMode", properties.acMode);
+    }
   }
   if ((properties == null ? void 0 : properties.hyperTmp) != null) {
     statesToSet.set("hyperTmp", Math.round(properties.hyperTmp / 10 - 273.15));

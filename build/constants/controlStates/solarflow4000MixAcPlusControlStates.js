@@ -111,16 +111,14 @@ const solarflow4000MixAcPlusControlStates = [
     nameDe: "AC Modus",
     nameEn: "AC mode",
     type: "number",
-    def: 0,
     title: "acMode",
     role: "switch",
-    min: 0,
+    min: 1,
     max: 2,
     step: 1,
     read: true,
     write: true,
     states: {
-      0: "Nothing",
       1: "AC input mode",
       2: "AC output mode"
     }
