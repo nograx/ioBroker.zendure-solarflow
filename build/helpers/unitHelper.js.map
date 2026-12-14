@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../src/helpers/unitHelper.ts"],
+  "sourcesContent": ["/**\n * Returns the factor that converts a power value in the given unit to W: 1 for \"W\" (also if no unit is set) and\n * 1000 for \"kW\". Case and surrounding whitespace are ignored.\n *\n * @param unit the unit of the state (common.unit)\n * @returns the factor to W, or undefined if the unit is not a supported power unit\n */\nexport const getPowerUnitFactor = (unit: string | undefined): number | undefined => {\n  const normalized = (unit ?? \"\").trim().toLowerCase();\n\n  if (normalized === \"\" || normalized === \"w\") {\n    return 1;\n  }\n\n  if (normalized === \"kw\") {\n    return 1000;\n  }\n\n  return undefined;\n};\n"],
+  "mappings": ";;;;;;;;;;;;;;;;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAOO,MAAM,qBAAqB,CAAC,SAAiD;AAClF,QAAM,cAAc,sBAAQ,IAAI,KAAK,EAAE,YAAY;AAEnD,MAAI,eAAe,MAAM,eAAe,KAAK;AAC3C,WAAO;AAAA,EACT;AAEA,MAAI,eAAe,MAAM;AACvB,WAAO;AAAA,EACT;AAEA,SAAO;AACT;",
+  "names": []
+}

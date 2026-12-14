@@ -93,7 +93,9 @@ The adapter includes a built-in zero feed-in controller. It reads your grid mete
 ### Setup
 
 1. Open the adapter settings, section **Automation**, and check **Enable adapter automation**.
-2. Select the **Trigger state**: a state of your grid/smart meter with the current grid power in W (**positive = import from grid, negative = export to grid**). Every value change of this state runs one control cycle, so it should update frequently (every 1-5 seconds is ideal).
+2. Select the **Trigger state(s)** of your grid/smart meter, in W or kW (taken from the state's unit). Every value change runs one control cycle, so they should update frequently (every 1-5 seconds is ideal):
+   - **One state** (default): the current grid power (**positive = import from grid, negative = export to grid**).
+   - **Two states**: one with the power currently drawn from the grid and one with the power currently fed into the grid (both 0 or positive). The automation uses import minus export; changes of both within 200 ms are combined into one control cycle.
 3. Save - the adapter restarts and creates the `adapterAutomation` states.
 4. Enable automation for each device that should be controlled: `<productKey>.<deviceKey>.adapterAutomation.automationEnabled = true`.
 5. Switch on the global switch `adapterAutomation.automationEnabled = true`.
@@ -183,6 +185,8 @@ For more details and for information on how to disable error reporting, see the 
 ### **WORK IN PROGRESS**
 
 - zenSDK devices: `acMode` is no longer reset to 0 in standby (limit 0 W). 0 is not officially supported by zenSDK and lead to unwanted charging on some devices.
+- Adapter automation: The unit of the trigger state is now taken into account - values in kW are converted to W (W is assumed if the state has no unit)
+- Adapter automation: New setting to use two trigger states, one for grid import and one for grid export, instead of one grid power state (default stays one state)
 
 ### 6.5.0 (2026-12-03)
 

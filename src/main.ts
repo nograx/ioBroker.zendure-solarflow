@@ -31,7 +31,16 @@ import type { IZenIobMqttData } from "./models/IZenIobMqttData";
 import type { ZenIobDevice } from "./models/deviceModels/ZenIobDevice";
 import { createDeviceModel } from "./helpers/helpers";
 import { FileHelper } from "./helpers/fileHelper";
+import { getPowerUnitFactor } from "./helpers/unitHelper";
+import {
+  calculateGridPower,
+  getAutomationTriggerStates,
+  type AutomationTriggerRole,
+} from "./services/adapterAutomation/automationTrigger";
 import { reportErrorToSentry, reportUsageStatistics } from "./helpers/sentryHelper";
+
+// Changes of separate grid import / export trigger states within this time are combined into one control cycle.
+const AUTOMATION_TRIGGER_COMBINE_MS = 200;
 
 // Maps each writable '<device>.control.<stateName>' to the device method that sends it to the device.
 const CONTROL_STATE_HANDLERS: Record<string, (device: ZenIobDevice, value: ioBroker.StateValue) => unknown> = {
@@ -69,6 +78,15 @@ export class ZendureSolarflow extends utils.Adapter {
 
   public zenIobDeviceList: ZenIobDevice[] = []; // All found devices for this instance will be in this array
   public mqttSettings: IZenIobMqttData | undefined = undefined;
+  /**
+   * The subscribed automation trigger states by id: what they measure, and the factor that converts their values to
+   * W, from their unit (1 for W, 1000 for kW).
+   */
+  private automationTriggers = new Map<string, { role: AutomationTriggerRole; factor: number }>();
+  /** Last values (in W) of separate grid import / export trigger states. */
+  private automationTriggerValues: { import?: number; export?: number } = {};
+  /** Pending control cycle for separate grid import / export trigger states, see onAutomationTriggerStateChange. */
+  private automationTriggerTimeout?: ioBroker.Timeout;
 
   public lastLogin: Date | undefined = undefined;
 
@@ -563,21 +581,7 @@ export class ZendureSolarflow extends utils.Adapter {
     }
 
     if (this.config.enableAutomation) {
-      if (this.config.automationTriggerStateId) {
-        // The automation calculates with the value of the trigger state (smart meter grid power), so it must be a number
-        const triggerStateObj = await this.getForeignObjectAsync(this.config.automationTriggerStateId);
-
-        if (triggerStateObj?.type !== "state" || triggerStateObj.common?.type !== "number") {
-          this.log.error(
-            `[onReady] Automation trigger state '${this.config.automationTriggerStateId}' ${
-              triggerStateObj ? `is not a number state (type: ${triggerStateObj.common?.type})` : "does not exist"
-            }, adapter automation will never run! Please select the number state of your smart meter in the adapter settings.`,
-          );
-        } else {
-          this.subscribeForeignStates(this.config.automationTriggerStateId);
-          this.log.debug(`[onReady] Subscribed to automation trigger state '${this.config.automationTriggerStateId}'!`);
-        }
-      }
+      await this.setupAutomationTriggers();
 
       this.subscribeStates("adapterAutomation.automationEnabled");
 
@@ -790,8 +794,9 @@ export class ZendureSolarflow extends utils.Adapter {
       return;
     }
 
-    if (this.config.automationTriggerStateId && id === this.config.automationTriggerStateId) {
-      this.onAutomationTriggerStateChange(state);
+    const automationTrigger = this.automationTriggers.get(id);
+    if (automationTrigger) {
+      this.onAutomationTriggerStateChange(id, automationTrigger, state);
       return;
     }
 
@@ -856,25 +861,118 @@ export class ZendureSolarflow extends utils.Adapter {
   }
 
   /**
-   * Is called when the user-configured automation trigger state (an external state outside this adapter,
-   * typically a grid meter's current power) changes value. Drives the adapterAutomation zero feed-in
-   * control loop (see services/adapterAutomation/adapterAutomation.ts).
-   *
-   * @param state the new state of the automation trigger state
+   * Validates and subscribes the configured automation trigger states (see getAutomationTriggerStates): one net grid
+   * power state, or one state for grid import and one for grid export. They must be number states, and their unit
+   * (W or kW) is used to convert their values to W. If a state is invalid, no trigger state is subscribed, so the
+   * automation never runs with only one of separate import / export states.
    */
-  private onAutomationTriggerStateChange(state: ioBroker.State): void {
+  private async setupAutomationTriggers(): Promise<void> {
+    const triggerStates = getAutomationTriggerStates(this.config);
+
+    if (triggerStates.length === 0) {
+      if (this.config.automationTriggerMode === "separate") {
+        this.log.error(
+          "[onReady] Automation trigger states for grid import and grid export are not both configured, adapter automation will never run! Please select both states in the adapter settings.",
+        );
+      }
+      return;
+    }
+
+    const triggers = new Map<string, { role: AutomationTriggerRole; factor: number }>();
+
+    for (const { id, role } of triggerStates) {
+      // The automation calculates with the value of the trigger state (smart meter grid power), so it must be a number
+      const obj = await this.getForeignObjectAsync(id);
+
+      if (obj?.type !== "state" || obj.common?.type !== "number") {
+        this.log.error(
+          `[onReady] Automation trigger state '${id}' ${
+            obj ? `is not a number state (type: ${obj.common?.type})` : "does not exist"
+          }, adapter automation will never run! Please select the number state of your smart meter in the adapter settings.`,
+        );
+        return;
+      }
+
+      // The automation calculates in W, values of a trigger state in kW are converted on every change
+      const unit = obj.common.unit;
+      const factor = getPowerUnitFactor(unit);
+
+      if (factor === undefined) {
+        this.log.warn(
+          `[onReady] Automation trigger state '${id}' has the unit '${unit}', which is no supported power unit (W or kW) - its values are used as W!`,
+        );
+      }
+
+      triggers.set(id, { role, factor: factor ?? 1 });
+    }
+
+    for (const [id, trigger] of triggers) {
+      if (trigger.role !== "grid") {
+        // Start with the current value, so the first change of one state isn't combined with an unknown other one
+        const state = await this.getForeignStateAsync(id);
+        if (state?.val != null && !Number.isNaN(Number(state.val))) {
+          this.automationTriggerValues[trigger.role] = Number(state.val) * trigger.factor;
+        }
+      }
+
+      this.automationTriggers.set(id, trigger);
+      this.subscribeForeignStates(id);
+      this.log.debug(
+        `[onReady] Subscribed to automation trigger state '${id}' (${trigger.role}, factor to W: ${trigger.factor})!`,
+      );
+    }
+  }
+
+  /**
+   * Is called when a user-configured automation trigger state (an external state outside this adapter, typically a
+   * grid meter's current power) changes value. Drives the adapterAutomation zero feed-in control loop (see
+   * services/adapterAutomation/adapterAutomation.ts) with the net grid power in W.
+   *
+   * With separate grid import / export states, the net grid power is import minus export. Both usually change
+   * together (one rises from 0 while the other drops to 0), so changes arriving within a short time are combined into
+   * one control cycle, instead of running one with a mix of an old and a new value.
+   *
+   * @param id the id of the trigger state
+   * @param trigger what the trigger state measures, and the factor to W
+   * @param trigger.role what the trigger state measures
+   * @param trigger.factor the factor that converts its values to W
+   * @param state the new state of the trigger state
+   */
+  private onAutomationTriggerStateChange(
+    id: string,
+    trigger: { role: AutomationTriggerRole; factor: number },
+    state: ioBroker.State,
+  ): void {
     this.log.debug(
-      `[onAutomationTriggerStateChange] Automation trigger state '${this.config.automationTriggerStateId}' changed to ${state.val} (ack: ${state.ack})!`,
+      `[onAutomationTriggerStateChange] Automation trigger state '${id}' (${trigger.role}) changed to ${state.val} (ack: ${state.ack})!`,
     );
 
     if (state.val == null || Number.isNaN(Number(state.val))) {
       this.log.warn(
-        `[onAutomationTriggerStateChange] Automation trigger state has a non-numeric value (${state.val}), ignoring!`,
+        `[onAutomationTriggerStateChange] Automation trigger state '${id}' has a non-numeric value (${state.val}), ignoring!`,
       );
       return;
     }
 
-    void runZeroFeedInAutomation(this, Number(state.val));
+    // The automation calculates in W
+    const power = Number(state.val) * trigger.factor;
+
+    if (trigger.role === "grid") {
+      void runZeroFeedInAutomation(this, power);
+      return;
+    }
+
+    this.automationTriggerValues[trigger.role] = power;
+
+    if (!this.automationTriggerTimeout) {
+      this.automationTriggerTimeout = this.setTimeout(() => {
+        this.automationTriggerTimeout = undefined;
+        void runZeroFeedInAutomation(
+          this,
+          calculateGridPower(this.automationTriggerValues.import ?? 0, this.automationTriggerValues.export ?? 0),
+        );
+      }, AUTOMATION_TRIGGER_COMBINE_MS);
+    }
   }
 
   /**
@@ -899,9 +997,9 @@ export class ZendureSolarflow extends utils.Adapter {
       void stopAdapterAutomation(this);
     }
 
-    if (enabled && !this.config.automationTriggerStateId) {
+    if (enabled && this.automationTriggers.size === 0) {
       this.log.error(
-        "[onAdapterAutomationEnabledChange] Adapter automation was enabled, but no automation trigger state is configured in the adapter settings - automation will never run!",
+        "[onAdapterAutomationEnabledChange] Adapter automation was enabled, but no (valid) automation trigger state is configured in the adapter settings - automation will never run!",
       );
     }
   }

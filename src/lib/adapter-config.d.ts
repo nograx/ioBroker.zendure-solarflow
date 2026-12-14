@@ -29,7 +29,14 @@ declare global {
       dischargeLimit: number;
       useRestart: boolean;
       enableAutomation: boolean;
+      /** Net grid power state (positive = import, negative = export), used in automationTriggerMode 'single'. */
       automationTriggerStateId: string;
+      /** 'single': one net grid power state; 'separate': one state for grid import and one for grid export. */
+      automationTriggerMode: "single" | "separate";
+      /** Grid import power state (0 or positive), used in automationTriggerMode 'separate'. */
+      automationTriggerImportStateId: string;
+      /** Grid export power state (0 or positive), used in automationTriggerMode 'separate'. */
+      automationTriggerExportStateId: string;
     }
   }
 }

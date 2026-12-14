@@ -57,8 +57,8 @@ interface SettingsProps {
 }
 
 function Settings(props: SettingsProps) {
-  // The automation calculates with the value of the trigger state (smart meter grid power), so only number states are allowed
-  const selectAutomationTriggerState = async (id: string): Promise<void> => {
+  // The automation calculates with the value of the trigger state(s) (smart meter grid power), so only number states are allowed
+  const selectAutomationTriggerState = async (attr: string, id: string): Promise<void> => {
     try {
       const socket = (props.app as unknown as { socket: any }).socket;
       const obj = await socket.getObject(id);
@@ -68,13 +68,14 @@ function Settings(props: SettingsProps) {
         return;
       }
 
-      props.onChange("automationTriggerStateId", id);
+      props.onChange(attr, id);
     } catch (e: any) {
       props.app.showError(e?.message ?? String(e));
     }
   };
 
-  const [showStatePicker, setShowStatePicker] = useState(false);
+  // Setting the state picker is open for (e.g. 'automationTriggerStateId'), or undefined if it's closed
+  const [statePickerAttr, setStatePickerAttr] = useState<string | undefined>(undefined);
 
   const zenSdkDeviceIps: string[] = Array.isArray(props.native.zenSdkDeviceIps) ? props.native.zenSdkDeviceIps : [];
 
@@ -153,12 +154,12 @@ function Settings(props: SettingsProps) {
     );
   }
 
-  function renderSelect(attr: string, options: { value: string; title: AdminWord }[]) {
+  function renderSelect(attr: string, options: { value: string; title: AdminWord }[], defaultValue?: string) {
     return (
       <FormControl sx={{ ...inputSx, ...controlElementSx, pt: 0.625 }} variant="standard">
         <Select
           variant="standard"
-          value={props.native[attr] || "_"}
+          value={props.native[attr] || defaultValue || "_"}
           onChange={(e) => props.onChange(attr, e.target.value === "_" ? "" : e.target.value)}
           input={<Input name={attr} id={`${attr}-helper`} />}
         >
@@ -187,6 +188,35 @@ function Settings(props: SettingsProps) {
         }
         label={I18n.t(title)}
       />
+    );
+  }
+
+  function renderTriggerStatePicker(attr: string, title: AdminWord, desc: AdminWord) {
+    return (
+      <Box>
+        <FormLabel>{I18n.t(title)}:</FormLabel>
+        <Typography variant="body2" sx={{ color: "text.secondary", mb: 0.5 }}>
+          {I18n.t(desc)}
+        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center" }}>
+          <TextField
+            variant="standard"
+            sx={{ ...inputSx, ...controlElementSx, minWidth: 320 }}
+            value={props.native[attr] || ""}
+            placeholder={I18n.t("selectState")}
+            slotProps={{ input: { readOnly: true } }}
+            onClick={() => setStatePickerAttr(attr)}
+          />
+          <IconButton size="small" title={I18n.t("selectState")} onClick={() => setStatePickerAttr(attr)}>
+            <SearchIcon fontSize="small" />
+          </IconButton>
+          {props.native[attr] && (
+            <IconButton size="small" title={I18n.t("clear")} onClick={() => props.onChange(attr, "")}>
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
+        </Box>
+      </Box>
     );
   }
 
@@ -230,6 +260,8 @@ function Settings(props: SettingsProps) {
   const isZenSdkOnly = props.native.connectionMode === "zenSDK";
   const useLocalMqtt = props.native.useAddionalLocalMqtt;
   const showLocalMqttSection = isLocal || useLocalMqtt;
+  // Instances configured before this setting existed have no value for it, they use a single trigger state
+  const isSeparateTriggerStates = props.native.automationTriggerMode === "separate";
 
   return (
     <Box sx={{ margin: 2.5, maxWidth: 800 }}>
@@ -466,54 +498,64 @@ function Settings(props: SettingsProps) {
 
             {props.native.enableAutomation && (
               <Box>
-                <FormLabel>{I18n.t("automationTriggerState")}:</FormLabel>
-                <Typography variant="body2" sx={{ color: "text.secondary", mb: 0.5 }}>
-                  {I18n.t("automationTriggerStateDesc")}
-                </Typography>
-                <Box sx={{ display: "flex", alignItems: "center" }}>
-                  <TextField
-                    variant="standard"
-                    sx={{ ...inputSx, ...controlElementSx, minWidth: 320 }}
-                    value={props.native.automationTriggerStateId || ""}
-                    placeholder={I18n.t("selectState")}
-                    slotProps={{ input: { readOnly: true } }}
-                    onClick={() => setShowStatePicker(true)}
-                  />
-                  <IconButton size="small" title={I18n.t("selectState")} onClick={() => setShowStatePicker(true)}>
-                    <SearchIcon fontSize="small" />
-                  </IconButton>
-                  {props.native.automationTriggerStateId && (
-                    <IconButton
-                      size="small"
-                      title={I18n.t("clear")}
-                      onClick={() => props.onChange("automationTriggerStateId", "")}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
+                <FormLabel>{I18n.t("automationTriggerMode")}:</FormLabel>
+                <Box>
+                  {renderSelect(
+                    "automationTriggerMode",
+                    [
+                      { value: "single", title: "automationTriggerModeSingle" },
+                      { value: "separate", title: "automationTriggerModeSeparate" },
+                    ],
+                    "single",
                   )}
                 </Box>
               </Box>
             )}
+
+            {props.native.enableAutomation &&
+              !isSeparateTriggerStates &&
+              renderTriggerStatePicker(
+                "automationTriggerStateId",
+                "automationTriggerState",
+                "automationTriggerStateDesc",
+              )}
+
+            {props.native.enableAutomation &&
+              isSeparateTriggerStates &&
+              renderTriggerStatePicker(
+                "automationTriggerImportStateId",
+                "automationTriggerImportState",
+                "automationTriggerImportStateDesc",
+              )}
+
+            {props.native.enableAutomation &&
+              isSeparateTriggerStates &&
+              renderTriggerStatePicker(
+                "automationTriggerExportStateId",
+                "automationTriggerExportState",
+                "automationTriggerExportStateDesc",
+              )}
           </Stack>,
         )}
       </form>
 
-      {showStatePicker && (
+      {statePickerAttr && (
         <SelectID
           socket={(props.app as unknown as { socket: any }).socket}
           theme={props.app.state.theme}
           themeName={props.app.state.themeName}
           themeType={props.app.state.themeType}
-          selected={props.native.automationTriggerStateId || undefined}
+          selected={props.native[statePickerAttr] || undefined}
           types="state"
           onOk={(selected) => {
             const id = Array.isArray(selected) ? selected[0] : selected;
-            setShowStatePicker(false);
+            const attr = statePickerAttr;
+            setStatePickerAttr(undefined);
             if (id) {
-              void selectAutomationTriggerState(id);
+              void selectAutomationTriggerState(attr, id);
             }
           }}
-          onClose={() => setShowStatePicker(false)}
+          onClose={() => setStatePickerAttr(undefined)}
         />
       )}
     </Box>
