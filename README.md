@@ -184,7 +184,7 @@ For more details and for information on how to disable error reporting, see the 
 
 ### **WORK IN PROGRESS**
 
-- zenSDK devices: `acMode` is no longer reset to 0 in standby (limit 0 W). 0 is not officially supported by zenSDK and lead to unwanted charging on some devices.
+- zenSDK devices: `acMode` is no longer reset to 0 in standby (limit 0 W). 0 is not officially supported by zenSDK.
 - Adapter automation: The unit of the trigger state is now taken into account - values in kW are converted to W (W is assumed if the state has no unit)
 - Adapter automation: New setting to use two trigger states, one for grid import and one for grid export, instead of one grid power state (default stays one state)
 
