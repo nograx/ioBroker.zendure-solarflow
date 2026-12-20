@@ -52,6 +52,7 @@
   "resetSmartModeInStandby": "待机时关闭 smartMode（zenSDK 设备，当 setDeviceAutomationInOutLimit 持续 10 分钟为 0 时）",
   "resetSmartModeInStandbyDesc": "警告：该模式会被写入设备的闪存，可能缩短其使用寿命。但待机功耗可能会降低。",
   "sectionAutomation": "自动化",
+  "tabAutomation": "自动化与计算",
   "sectionConnection": "连接",
   "sectionDevices": "设备",
   "sectionLocalMqtt": "本地MQTT",

@@ -14,6 +14,8 @@ import {
   Divider,
   Stack,
   IconButton,
+  Tabs,
+  Tab,
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
@@ -65,6 +67,8 @@ type StateAttr =
   | "evccChargeBlockStateId";
 
 function Settings(props: SettingsProps) {
+  const [activeTab, setActiveTab] = useState<"connection" | "automation">("connection");
+
   const selectState = async (attr: StateAttr, id: string): Promise<void> => {
     try {
       const socket = (props.app as unknown as { socket: any }).socket;
@@ -311,262 +315,280 @@ function Settings(props: SettingsProps) {
           </Typography>
         </Box>
 
-        {/* Section: Connection */}
-        {renderSection(
-          I18n.t("sectionConnection"),
-          <Stack spacing={1.5}>
-            <Box>
-              <FormLabel>{I18n.t("connectionMode")}:</FormLabel>
-              <Box>
-                {renderSelect("connectionMode", [
-                  { value: "authKey", title: "authKey" },
-                  { value: "local", title: "local" },
-                  { value: "zenSDK", title: "zenSdkOnly" },
-                ])}
-              </Box>
-            </Box>
+        <Tabs
+          value={activeTab}
+          onChange={(_event, value) => setActiveTab(value)}
+          variant="scrollable"
+          sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
+        >
+          <Tab value="connection" label={I18n.t("sectionConnection")} />
+          <Tab value="automation" label={I18n.t("tabAutomation")} />
+        </Tabs>
 
-            {isAuthKey && (
-              <Box>
-                <FormLabel>{I18n.t("authKey")}:</FormLabel>
-                <Box>{renderInput("authorizationCloudKey", "text")}</Box>
-              </Box>
-            )}
-
-            <Box>{renderCheckbox("useZenSDK", "useZenSDK", props.native.useMdnsDiscovery || isZenSdkOnly)}</Box>
-
-            {props.native.useZenSDK && (
-              <Box>
-                {renderCheckbox("resetSmartModeInStandby", "resetSmartModeInStandby")}
-                <Typography variant="body2" sx={{ color: "text.secondary", pl: 4 }}>
-                  {I18n.t("resetSmartModeInStandbyDesc")}
-                </Typography>
-              </Box>
-            )}
-
-            {isAuthKey && <Box>{renderCheckbox("useAddionalLocalMqtt", "useAddionalLocalMqtt")}</Box>}
-
-            {isAuthKey && <Box>{renderCheckbox("useRestart", "useRestart")}</Box>}
-
-            <Box>{renderCheckbox("useMdnsDiscovery", "useMdnsDiscovery", isZenSdkOnly)}</Box>
-          </Stack>,
-        )}
-
-        {/* Section: zenSDK devices configured by IP address (no mDNS needed, e.g. devices in another VLAN) */}
-        {(props.native.useZenSDK || isZenSdkOnly) &&
-          renderSection(
-            I18n.t("sectionZenSdkDeviceIps"),
-            <Stack spacing={1}>
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {I18n.t("zenSdkDeviceIpsDesc")}
-              </Typography>
-
-              {zenSdkDeviceIps.map((ip, index) => {
-                const invalid = !!ip && !deviceAddressRegex.test(ip.trim());
-                return (
-                  <Box key={`zenSdkDeviceIp-${index}`} sx={{ display: "flex", alignItems: "center" }}>
-                    <TextField
-                      variant="standard"
-                      autoComplete="off"
-                      sx={{ ...inputSx, ...controlElementSx }}
-                      value={ip}
-                      placeholder="192.168.1.50"
-                      error={invalid}
-                      helperText={invalid ? I18n.t("zenSdkDeviceIpInvalid") : undefined}
-                      onChange={(e) => updateZenSdkDeviceIp(index, e.target.value)}
-                      slotProps={{ input: { disableUnderline: true } }}
-                    />
-                    <IconButton
-                      size="small"
-                      title={I18n.t("removeZenSdkDeviceIp")}
-                      onClick={() => removeZenSdkDeviceIp(index)}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
+        {activeTab === "connection" && (
+          <>
+            {/* Section: Connection */}
+            {renderSection(
+              I18n.t("sectionConnection"),
+              <Stack spacing={1.5}>
+                <Box>
+                  <FormLabel>{I18n.t("connectionMode")}:</FormLabel>
+                  <Box>
+                    {renderSelect("connectionMode", [
+                      { value: "authKey", title: "authKey" },
+                      { value: "local", title: "local" },
+                      { value: "zenSDK", title: "zenSdkOnly" },
+                    ])}
                   </Box>
-                );
-              })}
+                </Box>
 
-              <Box>
-                <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={addZenSdkDeviceIp}>
-                  {I18n.t("addZenSdkDeviceIp")}
-                </Button>
-              </Box>
-            </Stack>,
-          )}
-
-        {/* Section: Local MQTT */}
-        {showLocalMqttSection &&
-          renderSection(
-            I18n.t("sectionLocalMqtt"),
-            <Stack spacing={1.5}>
-              <Box>
-                <FormLabel>{I18n.t("localMqttUrl")}:</FormLabel>
-                <Box>{renderInput("localMqttUrl", "text")}</Box>
-              </Box>
-
-              <Box>
-                {renderCheckbox("localMqttSSL", "localMqttSSL")}
-                {props.native.localMqttSSL && (
-                  <Box sx={{ pl: 3.5 }}>
-                    {renderCheckbox("localMqttAcceptSelfSignedSSL", "localMqttAcceptSelfSignedSSL")}
+                {isAuthKey && (
+                  <Box>
+                    <FormLabel>{I18n.t("authKey")}:</FormLabel>
+                    <Box>{renderInput("authorizationCloudKey", "text")}</Box>
                   </Box>
                 )}
-              </Box>
 
-              {isAuthKey && useLocalMqtt && <Box>{renderCheckbox("relayMqttToCloud", "relayMqttToCloud")}</Box>}
-            </Stack>,
-          )}
+                <Box>{renderCheckbox("useZenSDK", "useZenSDK", props.native.useMdnsDiscovery || isZenSdkOnly)}</Box>
 
-        {/* Section: Devices (local mode only) */}
-        {isLocal &&
-          renderSection(
-            I18n.t("sectionDevices"),
-            <Stack spacing={2}>
-              <Box>
-                <FormLabel>Device 1:</FormLabel>
-                <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
-                  {renderSelect(
-                    "localDevice1ProductKey",
-                    props.native.localDevice1DeviceKey ? productKeysWithoutEmpty : productKeys,
-                  )}
-                  <Box sx={{ ml: 1.25 }}>{renderInput("localDevice1DeviceKey", "text", "Device Key")}</Box>
-                  {props.native.localDevice1DeviceKey && (
-                    <IconButton size="small" title={I18n.t("removeDevice")} onClick={() => removeDevice(1)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  )}
-                </Box>
-              </Box>
-
-              {props.native.localDevice1DeviceKey && (
-                <Box>
-                  <FormLabel>Device 2:</FormLabel>
-                  <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
-                    {renderSelect(
-                      "localDevice2ProductKey",
-                      props.native.localDevice2DeviceKey ? productKeysWithoutEmpty : productKeys,
-                    )}
-                    <Box sx={{ ml: 1.25 }}>{renderInput("localDevice2DeviceKey", "text", "Device Key")}</Box>
-                    {props.native.localDevice2DeviceKey && (
-                      <IconButton size="small" title={I18n.t("removeDevice")} onClick={() => removeDevice(2)}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    )}
+                {props.native.useZenSDK && (
+                  <Box>
+                    {renderCheckbox("resetSmartModeInStandby", "resetSmartModeInStandby")}
+                    <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic", pl: 4 }}>
+                      {I18n.t("resetSmartModeInStandbyDesc")}
+                    </Typography>
                   </Box>
-                </Box>
-              )}
+                )}
 
-              {props.native.localDevice2DeviceKey && (
-                <Box>
-                  <FormLabel>Device 3:</FormLabel>
-                  <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
-                    {renderSelect(
-                      "localDevice3ProductKey",
-                      props.native.localDevice3DeviceKey ? productKeysWithoutEmpty : productKeys,
-                    )}
-                    <Box sx={{ ml: 1.25 }}>{renderInput("localDevice3DeviceKey", "text", "Device Key")}</Box>
-                    {props.native.localDevice3DeviceKey && (
-                      <IconButton size="small" title={I18n.t("removeDevice")} onClick={() => removeDevice(3)}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    )}
-                  </Box>
-                </Box>
-              )}
+                {isAuthKey && <Box>{renderCheckbox("useAddionalLocalMqtt", "useAddionalLocalMqtt")}</Box>}
 
-              {props.native.localDevice3DeviceKey && (
-                <Box>
-                  <FormLabel>Device 4:</FormLabel>
-                  <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
-                    {renderSelect("localDevice4ProductKey", productKeys)}
-                    <Box sx={{ ml: 1.25 }}>{renderInput("localDevice4DeviceKey", "text", "Device Key")}</Box>
-                    {props.native.localDevice4DeviceKey && (
-                      <IconButton size="small" title={I18n.t("removeDevice")} onClick={() => removeDevice(4)}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    )}
-                  </Box>
-                </Box>
-              )}
-            </Stack>,
-          )}
+                {isAuthKey && <Box>{renderCheckbox("useRestart", "useRestart")}</Box>}
 
-        {/* Section: Calculations & Power Management */}
-        {renderSection(
-          I18n.t("sectionPowerManagement"),
-          <Stack spacing={0.5}>
-            <Box>{renderCheckbox("useCalculation", "useCalculation")}</Box>
-            <Box>
-              {renderCheckbox("useLowVoltageBlock", "useLowVoltageBlock")}
-              {props.native.useLowVoltageBlock && (
-                <Box sx={{ pl: 3.5 }}>
-                  {renderCheckbox("forceShutdownOnLowVoltage", "forceShutdownOnLowVoltage")}
-                  {props.native.forceShutdownOnLowVoltage && (
-                    <Box sx={{ pl: 3.5 }}>
-                      <Box>
-                        <FormLabel>{I18n.t("dischargeLimit")}:</FormLabel>
-                        <Box>{renderInput("dischargeLimit", "number")}</Box>
+                <Box>{renderCheckbox("useMdnsDiscovery", "useMdnsDiscovery", isZenSdkOnly)}</Box>
+              </Stack>,
+            )}
+
+            {/* Section: zenSDK devices configured by IP address (no mDNS needed, e.g. devices in another VLAN) */}
+            {(props.native.useZenSDK || isZenSdkOnly) &&
+              renderSection(
+                I18n.t("sectionZenSdkDeviceIps"),
+                <Stack spacing={1}>
+                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                    {I18n.t("zenSdkDeviceIpsDesc")}
+                  </Typography>
+
+                  {zenSdkDeviceIps.map((ip, index) => {
+                    const invalid = !!ip && !deviceAddressRegex.test(ip.trim());
+                    return (
+                      <Box key={`zenSdkDeviceIp-${index}`} sx={{ display: "flex", alignItems: "center" }}>
+                        <TextField
+                          variant="standard"
+                          autoComplete="off"
+                          sx={{ ...inputSx, ...controlElementSx }}
+                          value={ip}
+                          placeholder="192.168.1.50"
+                          error={invalid}
+                          helperText={invalid ? I18n.t("zenSdkDeviceIpInvalid") : undefined}
+                          onChange={(e) => updateZenSdkDeviceIp(index, e.target.value)}
+                          slotProps={{ input: { disableUnderline: true } }}
+                        />
+                        <IconButton
+                          size="small"
+                          title={I18n.t("removeZenSdkDeviceIp")}
+                          onClick={() => removeZenSdkDeviceIp(index)}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
                       </Box>
-                      {renderCheckbox("fullChargeIfNeeded", "fullChargeIfNeeded")}
+                    );
+                  })}
+
+                  <Box>
+                    <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={addZenSdkDeviceIp}>
+                      {I18n.t("addZenSdkDeviceIp")}
+                    </Button>
+                  </Box>
+                </Stack>,
+              )}
+
+            {/* Section: Local MQTT */}
+            {showLocalMqttSection &&
+              renderSection(
+                I18n.t("sectionLocalMqtt"),
+                <Stack spacing={1.5}>
+                  <Box>
+                    <FormLabel>{I18n.t("localMqttUrl")}:</FormLabel>
+                    <Box>{renderInput("localMqttUrl", "text")}</Box>
+                  </Box>
+
+                  <Box>
+                    {renderCheckbox("localMqttSSL", "localMqttSSL")}
+                    {props.native.localMqttSSL && (
+                      <Box sx={{ pl: 3.5 }}>
+                        {renderCheckbox("localMqttAcceptSelfSignedSSL", "localMqttAcceptSelfSignedSSL")}
+                      </Box>
+                    )}
+                  </Box>
+
+                  {isAuthKey && useLocalMqtt && <Box>{renderCheckbox("relayMqttToCloud", "relayMqttToCloud")}</Box>}
+                </Stack>,
+              )}
+
+            {/* Section: Devices (local mode only) */}
+            {isLocal &&
+              renderSection(
+                I18n.t("sectionDevices"),
+                <Stack spacing={2}>
+                  <Box>
+                    <FormLabel>Device 1:</FormLabel>
+                    <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
+                      {renderSelect(
+                        "localDevice1ProductKey",
+                        props.native.localDevice1DeviceKey ? productKeysWithoutEmpty : productKeys,
+                      )}
+                      <Box sx={{ ml: 1.25 }}>{renderInput("localDevice1DeviceKey", "text", "Device Key")}</Box>
+                      {props.native.localDevice1DeviceKey && (
+                        <IconButton size="small" title={I18n.t("removeDevice")} onClick={() => removeDevice(1)}>
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      )}
+                    </Box>
+                  </Box>
+
+                  {props.native.localDevice1DeviceKey && (
+                    <Box>
+                      <FormLabel>Device 2:</FormLabel>
+                      <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
+                        {renderSelect(
+                          "localDevice2ProductKey",
+                          props.native.localDevice2DeviceKey ? productKeysWithoutEmpty : productKeys,
+                        )}
+                        <Box sx={{ ml: 1.25 }}>{renderInput("localDevice2DeviceKey", "text", "Device Key")}</Box>
+                        {props.native.localDevice2DeviceKey && (
+                          <IconButton size="small" title={I18n.t("removeDevice")} onClick={() => removeDevice(2)}>
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        )}
+                      </Box>
+                    </Box>
+                  )}
+
+                  {props.native.localDevice2DeviceKey && (
+                    <Box>
+                      <FormLabel>Device 3:</FormLabel>
+                      <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
+                        {renderSelect(
+                          "localDevice3ProductKey",
+                          props.native.localDevice3DeviceKey ? productKeysWithoutEmpty : productKeys,
+                        )}
+                        <Box sx={{ ml: 1.25 }}>{renderInput("localDevice3DeviceKey", "text", "Device Key")}</Box>
+                        {props.native.localDevice3DeviceKey && (
+                          <IconButton size="small" title={I18n.t("removeDevice")} onClick={() => removeDevice(3)}>
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        )}
+                      </Box>
+                    </Box>
+                  )}
+
+                  {props.native.localDevice3DeviceKey && (
+                    <Box>
+                      <FormLabel>Device 4:</FormLabel>
+                      <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
+                        {renderSelect("localDevice4ProductKey", productKeys)}
+                        <Box sx={{ ml: 1.25 }}>{renderInput("localDevice4DeviceKey", "text", "Device Key")}</Box>
+                        {props.native.localDevice4DeviceKey && (
+                          <IconButton size="small" title={I18n.t("removeDevice")} onClick={() => removeDevice(4)}>
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        )}
+                      </Box>
+                    </Box>
+                  )}
+                </Stack>,
+              )}
+          </>
+        )}
+
+        {activeTab === "automation" && (
+          <>
+            {/* Section: Calculations & Power Management */}
+            {renderSection(
+              I18n.t("sectionPowerManagement"),
+              <Stack spacing={0.5}>
+                <Box>{renderCheckbox("useCalculation", "useCalculation")}</Box>
+                <Box>
+                  {renderCheckbox("useLowVoltageBlock", "useLowVoltageBlock")}
+                  {props.native.useLowVoltageBlock && (
+                    <Box sx={{ pl: 3.5 }}>
+                      {renderCheckbox("forceShutdownOnLowVoltage", "forceShutdownOnLowVoltage")}
+                      {props.native.forceShutdownOnLowVoltage && (
+                        <Box sx={{ pl: 3.5 }}>
+                          <Box>
+                            <FormLabel>{I18n.t("dischargeLimit")}:</FormLabel>
+                            <Box>{renderInput("dischargeLimit", "number")}</Box>
+                          </Box>
+                          {renderCheckbox("fullChargeIfNeeded", "fullChargeIfNeeded")}
+                        </Box>
+                      )}
                     </Box>
                   )}
                 </Box>
-              )}
-            </Box>
-          </Stack>,
-        )}
+              </Stack>,
+            )}
 
-        {/* Section: Automation */}
-        {renderSection(
-          I18n.t("sectionAutomation"),
-          <Stack spacing={1.5}>
-            <Box>{renderCheckbox("enableAutomation", "enableAutomation")}</Box>
+            {/* Section: Automation */}
+            {renderSection(
+              I18n.t("sectionAutomation"),
+              <Stack spacing={1.5}>
+                <Box>{renderCheckbox("enableAutomation", "enableAutomation")}</Box>
 
-            {props.native.enableAutomation && (
-              <Box>
-                <FormLabel>{I18n.t("automationTriggerMode")}:</FormLabel>
-                <Box>
-                  {renderSelect(
-                    "automationTriggerMode",
-                    [
-                      { value: "single", title: "automationTriggerModeSingle" },
-                      { value: "separate", title: "automationTriggerModeSeparate" },
-                    ],
-                    "single",
+                {props.native.enableAutomation && (
+                  <Box>
+                    <FormLabel>{I18n.t("automationTriggerMode")}:</FormLabel>
+                    <Box>
+                      {renderSelect(
+                        "automationTriggerMode",
+                        [
+                          { value: "single", title: "automationTriggerModeSingle" },
+                          { value: "separate", title: "automationTriggerModeSeparate" },
+                        ],
+                        "single",
+                      )}
+                    </Box>
+                  </Box>
+                )}
+
+                {props.native.enableAutomation &&
+                  !isSeparateTriggerStates &&
+                  renderStateSelect("automationTriggerStateId", "automationTriggerState", "automationTriggerStateDesc")}
+
+                {props.native.enableAutomation &&
+                  isSeparateTriggerStates &&
+                  renderStateSelect(
+                    "automationTriggerImportStateId",
+                    "automationTriggerImportState",
+                    "automationTriggerImportStateDesc",
                   )}
-                </Box>
-              </Box>
+
+                {props.native.enableAutomation &&
+                  isSeparateTriggerStates &&
+                  renderStateSelect(
+                    "automationTriggerExportStateId",
+                    "automationTriggerExportState",
+                    "automationTriggerExportStateDesc",
+                  )}
+
+                {props.native.enableAutomation && (
+                  <>
+                    {renderStateSelect("evccBatteryModeStateId", "evccBatteryModeState", "evccBatteryModeStateDesc")}
+                    {props.native.evccBatteryModeStateId &&
+                      renderStateSelect("evccChargeBlockStateId", "evccChargeBlockState", "evccChargeBlockStateDesc")}
+                  </>
+                )}
+              </Stack>,
             )}
-
-            {props.native.enableAutomation &&
-              !isSeparateTriggerStates &&
-              renderStateSelect("automationTriggerStateId", "automationTriggerState", "automationTriggerStateDesc")}
-
-            {props.native.enableAutomation &&
-              isSeparateTriggerStates &&
-              renderStateSelect(
-                "automationTriggerImportStateId",
-                "automationTriggerImportState",
-                "automationTriggerImportStateDesc",
-              )}
-
-            {props.native.enableAutomation &&
-              isSeparateTriggerStates &&
-              renderStateSelect(
-                "automationTriggerExportStateId",
-                "automationTriggerExportState",
-                "automationTriggerExportStateDesc",
-              )}
-
-            {props.native.enableAutomation && (
-              <>
-                {renderStateSelect("evccBatteryModeStateId", "evccBatteryModeState", "evccBatteryModeStateDesc")}
-                {props.native.evccBatteryModeStateId &&
-                  renderStateSelect("evccChargeBlockStateId", "evccChargeBlockState", "evccChargeBlockStateDesc")}
-              </>
-            )}
-          </Stack>,
+          </>
         )}
       </form>
 

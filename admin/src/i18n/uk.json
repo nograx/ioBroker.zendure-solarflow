@@ -52,6 +52,7 @@
   "resetSmartModeInStandby": "Вимикати smartMode у режимі очікування (пристрої zenSDK, якщо setDeviceAutomationInOutLimit дорівнює 0 протягом 10 хвилин)",
   "resetSmartModeInStandbyDesc": "Увага: режим при цьому записується у флеш-пам'ять пристрою, що може скоротити термін її служби. Натомість споживання в режимі очікування може знизитися.",
   "sectionAutomation": "Автоматизація",
+  "tabAutomation": "Автоматизація та розрахунки",
   "sectionConnection": "Підключення",
   "sectionDevices": "Пристрої",
   "sectionLocalMqtt": "Локальний MQTT",

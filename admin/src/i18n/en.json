@@ -57,6 +57,7 @@
   "sectionPowerManagement": "Calculations & Power Management",
   "removeDevice": "Remove device",
   "sectionAutomation": "Automation",
+  "tabAutomation": "Automation & Calculations",
   "enableAutomation": "Enable adapter automation (zero grid feed-in control)",
   "automationTriggerState": "Trigger state",
   "automationTriggerStateDesc": "Select the state of your smart meter (number, grid power in W or kW: positive = import from grid, negative = export to grid) whose changes should trigger the adapter's automation logic.",

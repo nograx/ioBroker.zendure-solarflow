@@ -52,6 +52,7 @@
   "resetSmartModeInStandby": "Disattiva smartMode in standby (dispositivi zenSDK, quando setDeviceAutomationInOutLimit è a 0 da 10 minuti)",
   "resetSmartModeInStandbyDesc": "Attenzione: la modalità viene quindi scritta nella memoria flash del dispositivo, il che può ridurne la durata. In compenso, il consumo in standby può essere inferiore.",
   "sectionAutomation": "Automazione",
+  "tabAutomation": "Automazione e calcoli",
   "sectionConnection": "Connessione",
   "sectionDevices": "Dispositivi",
   "sectionLocalMqtt": "MQTT locale",

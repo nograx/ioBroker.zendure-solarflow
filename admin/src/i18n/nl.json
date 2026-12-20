@@ -52,6 +52,7 @@
   "resetSmartModeInStandby": "smartMode uitschakelen in stand-by (zenSDK-apparaten, wanneer setDeviceAutomationInOutLimit 10 minuten op 0 staat)",
   "resetSmartModeInStandbyDesc": "Let op: de modus wordt dan naar het flashgeheugen van het apparaat geschreven, wat de levensduur kan verkorten. Daar staat tegenover dat het stand-byverbruik lager kan zijn.",
   "sectionAutomation": "Automatisering",
+  "tabAutomation": "Automatisering en berekeningen",
   "sectionConnection": "Verbinding",
   "sectionDevices": "Apparaten",
   "sectionLocalMqtt": "Lokale MQTT",

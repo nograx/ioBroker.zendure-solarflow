@@ -52,6 +52,7 @@
   "resetSmartModeInStandby": "Wyłącz smartMode w trybie czuwania (urządzenia zenSDK, gdy setDeviceAutomationInOutLimit od 10 minut wynosi 0)",
   "resetSmartModeInStandbyDesc": "Uwaga: tryb jest wtedy zapisywany w pamięci flash urządzenia, co może skrócić jej żywotność. W zamian zużycie energii w trybie czuwania może być niższe.",
   "sectionAutomation": "Automatyzacja",
+  "tabAutomation": "Automatyzacja i obliczenia",
   "sectionConnection": "Połączenie",
   "sectionDevices": "Urządzenia",
   "sectionLocalMqtt": "Lokalne MQTT",

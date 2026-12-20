@@ -94,7 +94,7 @@ The adapter includes a built-in zero feed-in controller. It reads your grid mete
 
 ### Setup
 
-1. Open the adapter settings, section **Automation**, and check **Enable adapter automation**.
+1. Open the adapter settings, tab **Automation & Calculations**, and check **Enable adapter automation**.
 2. Select the **Trigger state(s)** of your grid/smart meter, in W or kW (taken from the state's unit). Every value change runs one control cycle, so they should update frequently (every 1-5 seconds is ideal):
    - **One state** (default): the current grid power (**positive = import from grid, negative = export to grid**).
    - **Two states**: one with the power currently drawn from the grid and one with the power currently fed into the grid (both 0 or positive). The automation uses import minus export; changes of both within 200 ms are combined into one control cycle.
@@ -173,7 +173,7 @@ Status codes of `<device>.adapterAutomation.status`. The labels (`common.states`
 
 If [evcc](https://evcc.io) manages your home battery (e.g. with its optimizer, "battery grid charging" or "prevent discharge during fast charging"), the automation can implement evcc's battery mode - no script needed. evcc decides _when_ to charge or to save the battery, the adapter controls the devices.
 
-1. In the adapter settings, section **Automation**, select the **evcc battery mode** state. Any of these works:
+1. In the adapter settings, tab **Automation & Calculations**, select the **evcc battery mode** state. Any of these works:
    - [evcc adapter](https://github.com/newan/ioBroker.evcc): `evcc.X.status.batteryMode` (not `control.batteryMode`, which is a request to evcc)
    - MQTT (evcc publishes to an ioBroker MQTT adapter): `mqtt.X.evcc.site.batteryMode`
    - your own state with evcc's mode as text or number
@@ -212,6 +212,7 @@ For more details and for information on how to disable error reporting, see the 
 
 - Adapter automation: New optional control by evcc - select the battery mode state of evcc (evcc adapter, MQTT or own state) in the adapter settings, and the automation charges from the grid or saves the battery on demand of evcc
 - zenSDK devices: New setting to turn `smartMode` off after 10 minutes in standby (limit 0 W), off by default. This writes to the device's flash memory, but may reduce the standby consumption
+- Adapter settings are now divided into two tabs: connection, and automation & calculations
 - zenSDK devices: `acMode` is no longer reset to 0 in standby (limit 0 W). 0 is not officially supported by zenSDK
 - Adapter automation: The unit of the trigger state is now taken into account - values in kW are converted to W (W is assumed if the state has no unit)
 - Adapter automation: New setting to use two trigger states, one for grid import and one for grid export, instead of one grid power state (default stays one state)

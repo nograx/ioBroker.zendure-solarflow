@@ -52,6 +52,7 @@
   "resetSmartModeInStandby": "Désactiver smartMode en veille (appareils zenSDK, lorsque setDeviceAutomationInOutLimit est à 0 depuis 10 minutes)",
   "resetSmartModeInStandbyDesc": "Attention : le mode est alors écrit dans la mémoire flash de l'appareil, ce qui peut réduire sa durée de vie. En contrepartie, la consommation en veille peut être plus faible.",
   "sectionAutomation": "Automatisation",
+  "tabAutomation": "Automatisation et calculs",
   "sectionConnection": "Connexion",
   "sectionDevices": "Appareils",
   "sectionLocalMqtt": "MQTT local",

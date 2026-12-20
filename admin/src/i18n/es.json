@@ -52,6 +52,7 @@
   "resetSmartModeInStandby": "Desactivar smartMode en espera (dispositivos zenSDK, cuando setDeviceAutomationInOutLimit lleva 10 minutos en 0)",
   "resetSmartModeInStandbyDesc": "Atención: el modo se escribe entonces en la memoria flash del dispositivo, lo que puede acortar su vida útil. A cambio, el consumo en espera puede ser menor.",
   "sectionAutomation": "Automatización",
+  "tabAutomation": "Automatización y cálculos",
   "sectionConnection": "Conexión",
   "sectionDevices": "Dispositivos",
   "sectionLocalMqtt": "MQTT local",

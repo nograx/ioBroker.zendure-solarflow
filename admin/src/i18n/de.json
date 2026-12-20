@@ -57,6 +57,7 @@
   "userName": "E-Mail Addresse",
   "usrPwd": "Benutzername & Kennwort",
   "sectionAutomation": "Automatisierung",
+  "tabAutomation": "Automatisierung & Berechnungen",
   "enableAutomation": "Adapter-Automatisierung aktivieren (Nulleinspeisungs-Regelung)",
   "automationTriggerState": "Auslöser-Zustand",
   "automationTriggerStateDesc": "Wählen Sie den Zustand Ihres Smart Meters (Zahl, Netzleistung in W oder kW: positiv = Bezug aus dem Netz, negativ = Einspeisung ins Netz), dessen Änderungen die Automatisierungslogik des Adapters auslösen sollen.",
