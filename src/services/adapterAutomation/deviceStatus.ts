@@ -22,6 +22,7 @@ type StatusLanguage = "en" | "de";
 export const DEVICE_STATUS_AUTOMATION_DISABLED = 0;
 export const DEVICE_STATUS_DEVICE_DISABLED = 1;
 export const DEVICE_STATUS_WAITING_FOR_TRIGGER = 2;
+export const DEVICE_STATUS_GRID_METER_SILENT = 3;
 
 const DEVICE_TASK_CODES: Record<DeviceTask, number> = {
   feedIn: 10,
@@ -49,6 +50,7 @@ const DEVICE_STATUS_TEXTS: Record<
     automationDisabled: string;
     deviceDisabled: string;
     waitingForTrigger: string;
+    gridMeterSilent: string;
   }
 > = {
   en: {
@@ -71,6 +73,7 @@ const DEVICE_STATUS_TEXTS: Record<
     automationDisabled: "Automation disabled globally",
     deviceDisabled: "Automation disabled for this device",
     waitingForTrigger: "Waiting for a change of the automation trigger state",
+    gridMeterSilent: "Stopped, the grid meter sends no values",
   },
   de: {
     tasks: {
@@ -92,6 +95,7 @@ const DEVICE_STATUS_TEXTS: Record<
     automationDisabled: "Automatisierung global deaktiviert",
     deviceDisabled: "Automatisierung für dieses Gerät deaktiviert",
     waitingForTrigger: "Wartet auf eine Änderung des Auslöser-Datenpunkts",
+    gridMeterSilent: "Gestoppt, der Stromzähler liefert keine Werte",
   },
 };
 
@@ -125,6 +129,7 @@ export const getDeviceStatusStates = async (adapter: ZendureSolarflow): Promise<
     [DEVICE_STATUS_AUTOMATION_DISABLED]: texts.automationDisabled,
     [DEVICE_STATUS_DEVICE_DISABLED]: texts.deviceDisabled,
     [DEVICE_STATUS_WAITING_FOR_TRIGGER]: texts.waitingForTrigger,
+    [DEVICE_STATUS_GRID_METER_SILENT]: texts.gridMeterSilent,
   };
 
   (Object.keys(DEVICE_TASK_CODES) as DeviceTask[]).forEach((task) => {

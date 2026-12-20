@@ -20,6 +20,7 @@ var deviceStatus_exports = {};
 __export(deviceStatus_exports, {
   DEVICE_STATUS_AUTOMATION_DISABLED: () => DEVICE_STATUS_AUTOMATION_DISABLED,
   DEVICE_STATUS_DEVICE_DISABLED: () => DEVICE_STATUS_DEVICE_DISABLED,
+  DEVICE_STATUS_GRID_METER_SILENT: () => DEVICE_STATUS_GRID_METER_SILENT,
   DEVICE_STATUS_WAITING_FOR_TRIGGER: () => DEVICE_STATUS_WAITING_FOR_TRIGGER,
   getDeviceStatusStates: () => getDeviceStatusStates,
   getDeviceTaskCode: () => getDeviceTaskCode
@@ -28,6 +29,7 @@ module.exports = __toCommonJS(deviceStatus_exports);
 const DEVICE_STATUS_AUTOMATION_DISABLED = 0;
 const DEVICE_STATUS_DEVICE_DISABLED = 1;
 const DEVICE_STATUS_WAITING_FOR_TRIGGER = 2;
+const DEVICE_STATUS_GRID_METER_SILENT = 3;
 const DEVICE_TASK_CODES = {
   feedIn: 10,
   standby: 20,
@@ -63,7 +65,8 @@ const DEVICE_STATUS_TEXTS = {
     leadSuffix: " (lead device)",
     automationDisabled: "Automation disabled globally",
     deviceDisabled: "Automation disabled for this device",
-    waitingForTrigger: "Waiting for a change of the automation trigger state"
+    waitingForTrigger: "Waiting for a change of the automation trigger state",
+    gridMeterSilent: "Stopped, the grid meter sends no values"
   },
   de: {
     tasks: {
@@ -84,7 +87,8 @@ const DEVICE_STATUS_TEXTS = {
     leadSuffix: " (f\xFChrendes Ger\xE4t)",
     automationDisabled: "Automatisierung global deaktiviert",
     deviceDisabled: "Automatisierung f\xFCr dieses Ger\xE4t deaktiviert",
-    waitingForTrigger: "Wartet auf eine \xC4nderung des Ausl\xF6ser-Datenpunkts"
+    waitingForTrigger: "Wartet auf eine \xC4nderung des Ausl\xF6ser-Datenpunkts",
+    gridMeterSilent: "Gestoppt, der Stromz\xE4hler liefert keine Werte"
   }
 };
 let statusLanguage;
@@ -102,7 +106,8 @@ const getDeviceStatusStates = async (adapter) => {
   const states = {
     [DEVICE_STATUS_AUTOMATION_DISABLED]: texts.automationDisabled,
     [DEVICE_STATUS_DEVICE_DISABLED]: texts.deviceDisabled,
-    [DEVICE_STATUS_WAITING_FOR_TRIGGER]: texts.waitingForTrigger
+    [DEVICE_STATUS_WAITING_FOR_TRIGGER]: texts.waitingForTrigger,
+    [DEVICE_STATUS_GRID_METER_SILENT]: texts.gridMeterSilent
   };
   Object.keys(DEVICE_TASK_CODES).forEach((task) => {
     states[getDeviceTaskCode(task, false)] = texts.tasks[task];
@@ -114,6 +119,7 @@ const getDeviceStatusStates = async (adapter) => {
 0 && (module.exports = {
   DEVICE_STATUS_AUTOMATION_DISABLED,
   DEVICE_STATUS_DEVICE_DISABLED,
+  DEVICE_STATUS_GRID_METER_SILENT,
   DEVICE_STATUS_WAITING_FOR_TRIGGER,
   getDeviceStatusStates,
   getDeviceTaskCode

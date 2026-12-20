@@ -3,6 +3,7 @@ import type { ZenIobDevice } from "../../models/deviceModels/ZenIobDevice";
 import {
   DEVICE_STATUS_AUTOMATION_DISABLED,
   DEVICE_STATUS_DEVICE_DISABLED,
+  DEVICE_STATUS_GRID_METER_SILENT,
   DEVICE_STATUS_WAITING_FOR_TRIGGER,
   type DeviceTask,
   getDeviceTaskCode,
@@ -52,6 +53,8 @@ const MIN_IDLE_BEFORE_CHARGE_MIN_MS = 5 * 1000;
 // '<device>.adapterAutomation.disableDischarge' applies the same cap above this threshold, but blocks feed-in
 // entirely at or below it, so the battery is never discharged for feed-in.
 const SOLAR_ONLY_THRESHOLD_W = 50;
+// How far (W) a limit may exceed that cap before it's corrected although the grid power is within the target range.
+const SOLAR_CAP_TOLERANCE_W = 30;
 
 // Rate limit for feed-in adjustments: only applied when the adjustment reverses direction compared to the
 // last one. A fluctuating load (e.g. a washing machine) reverses direction nearly every cycle and should be
@@ -142,6 +145,10 @@ const SOLE_DEVICE_FEED_IN_RETURN_W = 50;
 // commanded limit - otherwise the home usage is underestimated by the difference (causing grid import), and
 // the charge budget keeps assigning power the device can't absorb.
 const CHARGE_SETTLE_MS = 30 * 1000;
+
+// Fallback for 'adapterAutomation.gridMeterTimeout' (minutes): without any value of the grid meter for this long, the
+// devices are set to 0W (see checkGridMeter), instead of keeping their last limit forever.
+const DEFAULT_GRID_METER_TIMEOUT_MIN = 5;
 
 interface IPidConfig {
   KP: number;
@@ -273,6 +280,10 @@ const deviceStates = new Map<string, IAutomationDeviceState>();
 
 let inDeadBand = false;
 let lastGridMeterValue: number | undefined;
+// When the grid meter last sent a value, also an unchanged one (see checkGridMeter); until the first value the time
+// of the first check, so old limits aren't kept forever if the meter is already silent at adapter start.
+let lastGridMeterMessageMs: number | undefined;
+let isGridMeterSilent = false;
 // Fast moving average of the grid meter value, see SHORT_TERM_GRID_ALPHA.
 let shortTermGridAvgW: number | undefined;
 // Since when the fast grid average has been showing a surplus without interruption (see SURPLUS_CONFIRM_MS);
@@ -690,7 +701,8 @@ export const refreshAutomationStatuses = async (adapter: ZendureSolarflow): Prom
     } else if (
       lastCode === undefined ||
       lastCode === DEVICE_STATUS_AUTOMATION_DISABLED ||
-      lastCode === DEVICE_STATUS_DEVICE_DISABLED
+      lastCode === DEVICE_STATUS_DEVICE_DISABLED ||
+      (lastCode === DEVICE_STATUS_GRID_METER_SILENT && !isGridMeterSilent)
     ) {
       await publishDeviceStatus(adapter, device, DEVICE_STATUS_WAITING_FOR_TRIGGER);
     }
@@ -737,6 +749,191 @@ export const stopAdapterAutomation = async (adapter: ZendureSolarflow): Promise<
     }
 
     await releaseDeviceToZero(adapter, device, "Automation disabled globally");
+  }
+};
+
+/**
+ * Refreshes whether a device is charged from the grid (by its switch or by evcc), and whether AC charging is disabled.
+ *
+ * @param adapter the adapter instance
+ * @param device the device
+ */
+const refreshChargeSwitches = async (adapter: ZendureSolarflow, device: ZenIobDevice): Promise<void> => {
+  const id = deviceId(device);
+  const state = getDeviceState(device);
+
+  const isAcChargingDisabledSet = await isAcChargingDisabled(adapter, device);
+  const isForceAcChargingSet = await isForceAcCharging(adapter, device);
+  // evcc's demands apply on top of the device's switches. The switches have priority: 'disableAcCharging'
+  // excludes a device from grid charging by evcc, 'forceAcCharging' also charges while evcc blocks charging.
+  const evcc = getEvccOverride();
+  state.forceAcCharging =
+    (isForceAcChargingSet || (evcc.forceAcCharging && device.canChargeByAc)) && !isAcChargingDisabledSet;
+  state.disableAcCharging = isAcChargingDisabledSet || (evcc.disableAcCharging && !state.forceAcCharging);
+  if (isForceAcChargingSet && isAcChargingDisabledSet) {
+    if (!forceAcChargingConflicts.has(id)) {
+      forceAcChargingConflicts.add(id);
+      adapter.log.error(
+        `${LOG} 'forceAcCharging' is set for '${device.deviceKey}', but 'disableAcCharging' is on - not charging!`,
+      );
+    }
+  } else {
+    forceAcChargingConflicts.delete(id);
+  }
+};
+
+/**
+ * Whether the device's current limit contradicts its switches or evcc's demand, e.g. it's still feeding in although
+ * discharging was disabled in the meantime. Such a limit has to be changed even if the grid power is within the target
+ * range, where the control otherwise leaves all limits as they are.
+ *
+ * @param device the device
+ */
+const isLimitDisallowed = (device: ZenIobDevice): boolean => {
+  const state = getDeviceState(device);
+
+  if (state.forceAcCharging && state.soc < 100) {
+    return state.currentLimit !== -Math.round(state.chargeMaxLimit);
+  }
+  if (state.currentLimit < 0) {
+    return !canSurplusCharge(device);
+  }
+  if (state.currentLimit > 0 && (state.disableDischarge || state.feedInSolarOnly)) {
+    // The cap follows the solar input (see applyMaxLimit), small fluctuations are ignored
+    return state.currentLimit > (state.maxLimit > 0 ? state.maxLimit + SOLAR_CAP_TOLERANCE_W : 0);
+  }
+  return false;
+};
+
+const getMinIdleBeforeChargeMs = async (adapter: ZendureSolarflow): Promise<number> => {
+  const state = await adapter.getStateAsync("adapterAutomation.minIdleBeforeCharge");
+  return typeof state?.val === "number"
+    ? Math.max(state.val * 1000, MIN_IDLE_BEFORE_CHARGE_MIN_MS)
+    : DEFAULT_MIN_IDLE_BEFORE_CHARGE_MS;
+};
+
+/**
+ * Called for every valid value of the grid meter, also an unchanged one. After an outage the control starts over, as
+ * its averages are outdated.
+ *
+ * @param adapter the adapter instance
+ */
+export const noteGridMeterMessage = (adapter: ZendureSolarflow): void => {
+  lastGridMeterMessageMs = Date.now();
+
+  if (isGridMeterSilent) {
+    isGridMeterSilent = false;
+    resetAdapterAutomationController(adapter);
+    shortTermGridAvgW = undefined;
+    adapter.log.info(`${LOG} The grid meter sends values again, resuming the control`);
+  }
+};
+
+// Charges a device from the grid without the control cycle. Returns false if it has to wait before it may charge.
+const forceChargeWithoutGridMeter = async (
+  adapter: ZendureSolarflow,
+  device: ZenIobDevice,
+  generation: number,
+): Promise<boolean> => {
+  const id = deviceId(device);
+  const state = getDeviceState(device);
+  const now = Date.now();
+  const limit = -Math.round(state.chargeMaxLimit);
+  const minIdleMs = await getMinIdleBeforeChargeMs(adapter);
+  const autoModelState = await adapter.getStateAsync(`${id}.autoModel`);
+  const currentLimit = Number((await adapter.getStateAsync(`${id}.control.setDeviceAutomationInOutLimit`))?.val ?? 0);
+
+  if (currentLimit > 0) {
+    await releaseDeviceToZero(adapter, device, "Grid meter sends no values");
+    return false;
+  }
+  if (currentLimit === limit) {
+    return true;
+  }
+
+  const idleSince = Math.max(state.chargingStoppedMs ?? 0, state.dischargingStoppedMs ?? 0);
+  if (
+    (currentLimit === 0 && now - idleSince < minIdleMs) ||
+    (autoModelState?.lc && now - autoModelState.lc < AUTO_MODEL_SETTLE_MS)
+  ) {
+    return false;
+  }
+
+  // The automation was switched off, or the grid meter is back
+  if (generation !== automationGeneration || !state.enabled || !isGridMeterSilent) {
+    return false;
+  }
+
+  if (state.pendingTimeout) {
+    adapter.clearTimeout(state.pendingTimeout);
+    state.pendingTimeout = undefined;
+  }
+  state.currentLimit = limit;
+  state.newLimit = limit;
+  void sendDeviceLimit(device, state, limit);
+  return true;
+};
+
+/**
+ * Called every minute, as the control cycle only runs when the grid meter sends values: without any value for
+ * 'adapterAutomation.gridMeterTimeout' minutes (0 = off), all automation devices are set to 0W, so they don't keep
+ * feeding in or charging at their last limit. Grid charging by 'forceAcCharging' or evcc doesn't need the grid meter
+ * and is still started and stopped. The control resumes with the next value (see noteGridMeterMessage).
+ *
+ * @param adapter the adapter instance
+ */
+export const checkGridMeter = async (adapter: ZendureSolarflow): Promise<void> => {
+  lastGridMeterMessageMs ??= Date.now();
+
+  const automationEnabled = (await adapter.getStateAsync("adapterAutomation.automationEnabled"))?.val === true;
+  const timeoutState = await adapter.getStateAsync("adapterAutomation.gridMeterTimeout");
+  const timeoutMin = typeof timeoutState?.val === "number" ? timeoutState.val : DEFAULT_GRID_METER_TIMEOUT_MIN;
+
+  if (!automationEnabled || timeoutMin <= 0 || Date.now() - lastGridMeterMessageMs < timeoutMin * 60 * 1000) {
+    isGridMeterSilent = false;
+    return;
+  }
+
+  // Not while a control cycle is running, and no control cycle meanwhile
+  if (isRunning) {
+    return;
+  }
+  isRunning = true;
+  const generation = automationGeneration;
+
+  try {
+    if (!isGridMeterSilent) {
+      isGridMeterSilent = true;
+      // The first value after the outage must not be skipped as a duplicate
+      lastGridMeterValue = undefined;
+      adapter.log.warn(
+        `${LOG} The grid meter (automation trigger state) has sent no value for ${timeoutMin} minutes, setting all devices to 0W until it's back (except for grid charging)!`,
+      );
+    }
+
+    for (const device of getAutomationDevices(adapter)) {
+      const state = getDeviceState(device);
+      state.enabled = await isDeviceEnabled(adapter, device);
+      if (!state.enabled) {
+        continue;
+      }
+      await refreshChargeSwitches(adapter, device);
+
+      // The automation was switched off, or the grid meter is back
+      if (generation !== automationGeneration || !isGridMeterSilent) {
+        return;
+      }
+
+      if (state.forceAcCharging && state.soc < 100) {
+        const isCharging = await forceChargeWithoutGridMeter(adapter, device, generation);
+        await publishDeviceTask(adapter, device, isCharging ? "forceCharging" : "chargeBlocked", false);
+      } else {
+        await releaseDeviceToZero(adapter, device, "Grid meter sends no values");
+        await publishDeviceStatus(adapter, device, DEVICE_STATUS_GRID_METER_SILENT);
+      }
+    }
+  } finally {
+    isRunning = false;
   }
 };
 
@@ -1069,7 +1266,7 @@ export const runZeroFeedInAutomation = async (
   adapter: ZendureSolarflow,
   currentGridMeterValue: number,
 ): Promise<void> => {
-  if (isRunning || lastGridMeterValue === currentGridMeterValue) {
+  if (isRunning) {
     return;
   }
 
@@ -1087,6 +1284,7 @@ export const runZeroFeedInAutomation = async (
       return;
     }
 
+    const isSameGridMeterValue = lastGridMeterValue === currentGridMeterValue;
     lastGridMeterValue = currentGridMeterValue;
 
     const devices = getOrderedAutomationDevices(adapter);
@@ -1098,11 +1296,7 @@ export const runZeroFeedInAutomation = async (
 
     const now = Date.now();
 
-    const minIdleBeforeChargeState = await adapter.getStateAsync("adapterAutomation.minIdleBeforeCharge");
-    const minIdleBeforeChargeMs =
-      typeof minIdleBeforeChargeState?.val === "number"
-        ? Math.max(minIdleBeforeChargeState.val * 1000, MIN_IDLE_BEFORE_CHARGE_MIN_MS)
-        : DEFAULT_MIN_IDLE_BEFORE_CHARGE_MS;
+    const minIdleBeforeChargeMs = await getMinIdleBeforeChargeMs(adapter);
 
     // Whether another device is charging from surplus (beyond its keep-alive, as of the last cycle). The lead
     // device's feed-in standby is then pointless: it feeds battery power into a grid that has a surplus anyway,
@@ -1126,24 +1320,7 @@ export const runZeroFeedInAutomation = async (
       const state = getDeviceState(device);
 
       state.enabled = await isDeviceEnabled(adapter, device);
-      const isAcChargingDisabledSet = await isAcChargingDisabled(adapter, device);
-      const isForceAcChargingSet = await isForceAcCharging(adapter, device);
-      // evcc's demands apply on top of the device's switches. The switches have priority: 'disableAcCharging'
-      // excludes a device from grid charging by evcc, 'forceAcCharging' also charges while evcc blocks charging.
-      const evcc = getEvccOverride();
-      state.forceAcCharging =
-        (isForceAcChargingSet || (evcc.forceAcCharging && device.canChargeByAc)) && !isAcChargingDisabledSet;
-      state.disableAcCharging = isAcChargingDisabledSet || (evcc.disableAcCharging && !state.forceAcCharging);
-      if (isForceAcChargingSet && isAcChargingDisabledSet) {
-        if (!forceAcChargingConflicts.has(id)) {
-          forceAcChargingConflicts.add(id);
-          adapter.log.error(
-            `${LOG} 'forceAcCharging' is set for '${device.deviceKey}', but 'disableAcCharging' is on - not charging!`,
-          );
-        }
-      } else {
-        forceAcChargingConflicts.delete(id);
-      }
+      await refreshChargeSwitches(adapter, device);
       state.acChargingAllowed = await isAcChargingAllowed(adapter, device);
       state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
       state.disableDischarge = await isDischargeDisabled(adapter, device);
@@ -1216,6 +1393,14 @@ export const runZeroFeedInAutomation = async (
     // manually, and its power is already part of the grid meter value - counting its limit as own feed-in
     // would add it to the home usage, so the automated devices would cover that power a second time.
     const enabledDevices = devices.filter((device) => getDeviceState(device).enabled);
+    // E.g. after a change of evcc's battery mode or a device's switch: has to be applied even if the grid power is fine.
+    const hasDisallowedLimit = enabledDevices.some(isLimitDisallowed);
+
+    // The same value again gives the control nothing new to react to.
+    if (isSameGridMeterValue && !hasDisallowedLimit) {
+      return;
+    }
+
     const currentFeedIn = enabledDevices.reduce(
       (sum, device) => sum + Math.max(getDeviceState(device).currentLimit, 0),
       0,
@@ -1278,7 +1463,7 @@ export const runZeroFeedInAutomation = async (
     const deadBandUpper = setPoint < 0 ? 0 : setPoint + 10;
     const deadBandTarget = (setPoint + deadBandUpper) / 2;
 
-    if (currentGridMeterValue > setPoint && currentGridMeterValue < deadBandUpper) {
+    if (currentGridMeterValue > setPoint && currentGridMeterValue < deadBandUpper && !hasDisallowedLimit) {
       if (!inDeadBand) {
         adapter.log.debug(
           `${LOG} currentGridMeterValue=${currentGridMeterValue} is within the acceptable range of setPoint=${setPoint} and deadBandUpper=${deadBandUpper}`,

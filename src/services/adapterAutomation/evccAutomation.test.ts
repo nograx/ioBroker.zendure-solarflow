@@ -66,12 +66,12 @@ describe("adapterAutomation => control by evcc", () => {
     clearTimeout: ignore,
   } as unknown as ZendureSolarflow;
 
-  const runWithMode = async (mode: string): Promise<Record<string, number>> => {
+  const runWithMode = async (mode: string, grid = ++gridPower): Promise<Record<string, number>> => {
     clock.tick(20 * 1000);
     states.set(MODE, mode);
     await refreshEvccControl(adapter);
     await updateAutomationDeviceMetrics(adapter);
-    await runZeroFeedInAutomation(adapter, ++gridPower);
+    await runZeroFeedInAutomation(adapter, grid);
     return Object.fromEntries(
       devices.map((device) => [
         device.deviceKey,
@@ -111,6 +111,35 @@ describe("adapterAutomation => control by evcc", () => {
     await runWithMode("normal");
     const limits = await runWithMode("normal");
     expect(Object.values(limits).reduce((sum, limit) => sum + Math.max(limit, 0), 0)).to.be.greaterThan(100);
+  });
+
+  const getTotalFeedIn = (limits: Record<string, number>): number =>
+    Object.values(limits).reduce((sum, limit) => sum + Math.max(limit, 0), 0);
+
+  it("should keep the limits while the grid power is within the target range", async () => {
+    const limits = await runWithMode("normal");
+    expect(getTotalFeedIn(limits)).to.be.greaterThan(100);
+    expect(await runWithMode("normal", 15)).to.deep.equal(limits);
+  });
+
+  it("should stop discharging although the grid power is within the target range", async () => {
+    expect(getTotalFeedIn(await runWithMode("holddischarge", 16))).to.equal(0);
+  });
+
+  it("should start and stop grid charging although the grid power is within the target range", async () => {
+    clock.tick(60 * 1000);
+    expect((await runWithMode("charge", 17)).hybrid).to.equal(-1200);
+    expect((await runWithMode("holdcharge", 18)).hybrid).to.be.at.least(0);
+  });
+
+  it("should apply a new mode although the grid meter sends the same value again", async () => {
+    for (let i = 0; i < 3; i++) {
+      await runWithMode("normal");
+    }
+    const limits = await runWithMode("normal", 700);
+    expect(getTotalFeedIn(limits)).to.be.greaterThan(100);
+    expect(await runWithMode("normal", 700)).to.deep.equal(limits);
+    expect(getTotalFeedIn(await runWithMode("holddischarge", 700))).to.equal(0);
   });
 
   it("should never change the switches of the devices", () => {

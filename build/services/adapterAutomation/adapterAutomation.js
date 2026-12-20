@@ -19,6 +19,8 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var adapterAutomation_exports = {};
 __export(adapterAutomation_exports, {
   checkAutomationCurrentLimit: () => checkAutomationCurrentLimit,
+  checkGridMeter: () => checkGridMeter,
+  noteGridMeterMessage: () => noteGridMeterMessage,
   refreshAutomationStatuses: () => refreshAutomationStatuses,
   resetAdapterAutomationController: () => resetAdapterAutomationController,
   runZeroFeedInAutomation: () => runZeroFeedInAutomation,
@@ -43,6 +45,7 @@ const DEFAULT_MIN_LIMIT_W = 10;
 const DEFAULT_MIN_IDLE_BEFORE_CHARGE_MS = 60 * 1e3;
 const MIN_IDLE_BEFORE_CHARGE_MIN_MS = 5 * 1e3;
 const SOLAR_ONLY_THRESHOLD_W = 50;
+const SOLAR_CAP_TOLERANCE_W = 30;
 const MAX_FEED_IN_STEP_W = 100;
 const SHORT_TERM_GRID_ALPHA = 0.3;
 const HOME_USAGE_STEP_W = 300;
@@ -63,6 +66,7 @@ const DEFAULT_SURPLUS_CHARGE_TRIGGER_W = 100;
 const SURPLUS_SETPOINT_BUFFER_W = 30;
 const SOLE_DEVICE_FEED_IN_RETURN_W = 50;
 const CHARGE_SETTLE_MS = 30 * 1e3;
+const DEFAULT_GRID_METER_TIMEOUT_MIN = 5;
 const PI_CONTROLLER = {
   KP: 0.15,
   KI: 0.02,
@@ -82,6 +86,8 @@ const FEED_IN_INTEGRAL_BAND_W = 100;
 const deviceStates = /* @__PURE__ */ new Map();
 let inDeadBand = false;
 let lastGridMeterValue;
+let lastGridMeterMessageMs;
+let isGridMeterSilent = false;
 let shortTermGridAvgW;
 let surplusSinceMs;
 let isSurplusConfirmed = false;
@@ -308,7 +314,7 @@ const refreshAutomationStatuses = async (adapter) => {
       await publishDeviceStatus(adapter, device, import_deviceStatus.DEVICE_STATUS_AUTOMATION_DISABLED);
     } else if (!await isDeviceEnabled(adapter, device)) {
       await publishDeviceStatus(adapter, device, import_deviceStatus.DEVICE_STATUS_DEVICE_DISABLED);
-    } else if (lastCode === void 0 || lastCode === import_deviceStatus.DEVICE_STATUS_AUTOMATION_DISABLED || lastCode === import_deviceStatus.DEVICE_STATUS_DEVICE_DISABLED) {
+    } else if (lastCode === void 0 || lastCode === import_deviceStatus.DEVICE_STATUS_AUTOMATION_DISABLED || lastCode === import_deviceStatus.DEVICE_STATUS_DEVICE_DISABLED || lastCode === import_deviceStatus.DEVICE_STATUS_GRID_METER_SILENT && !isGridMeterSilent) {
       await publishDeviceStatus(adapter, device, import_deviceStatus.DEVICE_STATUS_WAITING_FOR_TRIGGER);
     }
   }
@@ -337,6 +343,128 @@ const stopAdapterAutomation = async (adapter) => {
       continue;
     }
     await releaseDeviceToZero(adapter, device, "Automation disabled globally");
+  }
+};
+const refreshChargeSwitches = async (adapter, device) => {
+  const id = deviceId(device);
+  const state = getDeviceState(device);
+  const isAcChargingDisabledSet = await isAcChargingDisabled(adapter, device);
+  const isForceAcChargingSet = await isForceAcCharging(adapter, device);
+  const evcc = (0, import_evccControl.getEvccOverride)();
+  state.forceAcCharging = (isForceAcChargingSet || evcc.forceAcCharging && device.canChargeByAc) && !isAcChargingDisabledSet;
+  state.disableAcCharging = isAcChargingDisabledSet || evcc.disableAcCharging && !state.forceAcCharging;
+  if (isForceAcChargingSet && isAcChargingDisabledSet) {
+    if (!forceAcChargingConflicts.has(id)) {
+      forceAcChargingConflicts.add(id);
+      adapter.log.error(
+        `${LOG} 'forceAcCharging' is set for '${device.deviceKey}', but 'disableAcCharging' is on - not charging!`
+      );
+    }
+  } else {
+    forceAcChargingConflicts.delete(id);
+  }
+};
+const isLimitDisallowed = (device) => {
+  const state = getDeviceState(device);
+  if (state.forceAcCharging && state.soc < 100) {
+    return state.currentLimit !== -Math.round(state.chargeMaxLimit);
+  }
+  if (state.currentLimit < 0) {
+    return !canSurplusCharge(device);
+  }
+  if (state.currentLimit > 0 && (state.disableDischarge || state.feedInSolarOnly)) {
+    return state.currentLimit > (state.maxLimit > 0 ? state.maxLimit + SOLAR_CAP_TOLERANCE_W : 0);
+  }
+  return false;
+};
+const getMinIdleBeforeChargeMs = async (adapter) => {
+  const state = await adapter.getStateAsync("adapterAutomation.minIdleBeforeCharge");
+  return typeof (state == null ? void 0 : state.val) === "number" ? Math.max(state.val * 1e3, MIN_IDLE_BEFORE_CHARGE_MIN_MS) : DEFAULT_MIN_IDLE_BEFORE_CHARGE_MS;
+};
+const noteGridMeterMessage = (adapter) => {
+  lastGridMeterMessageMs = Date.now();
+  if (isGridMeterSilent) {
+    isGridMeterSilent = false;
+    resetAdapterAutomationController(adapter);
+    shortTermGridAvgW = void 0;
+    adapter.log.info(`${LOG} The grid meter sends values again, resuming the control`);
+  }
+};
+const forceChargeWithoutGridMeter = async (adapter, device, generation) => {
+  var _a, _b, _c, _d;
+  const id = deviceId(device);
+  const state = getDeviceState(device);
+  const now = Date.now();
+  const limit = -Math.round(state.chargeMaxLimit);
+  const minIdleMs = await getMinIdleBeforeChargeMs(adapter);
+  const autoModelState = await adapter.getStateAsync(`${id}.autoModel`);
+  const currentLimit = Number((_b = (_a = await adapter.getStateAsync(`${id}.control.setDeviceAutomationInOutLimit`)) == null ? void 0 : _a.val) != null ? _b : 0);
+  if (currentLimit > 0) {
+    await releaseDeviceToZero(adapter, device, "Grid meter sends no values");
+    return false;
+  }
+  if (currentLimit === limit) {
+    return true;
+  }
+  const idleSince = Math.max((_c = state.chargingStoppedMs) != null ? _c : 0, (_d = state.dischargingStoppedMs) != null ? _d : 0);
+  if (currentLimit === 0 && now - idleSince < minIdleMs || (autoModelState == null ? void 0 : autoModelState.lc) && now - autoModelState.lc < AUTO_MODEL_SETTLE_MS) {
+    return false;
+  }
+  if (generation !== automationGeneration || !state.enabled || !isGridMeterSilent) {
+    return false;
+  }
+  if (state.pendingTimeout) {
+    adapter.clearTimeout(state.pendingTimeout);
+    state.pendingTimeout = void 0;
+  }
+  state.currentLimit = limit;
+  state.newLimit = limit;
+  void sendDeviceLimit(device, state, limit);
+  return true;
+};
+const checkGridMeter = async (adapter) => {
+  var _a;
+  lastGridMeterMessageMs != null ? lastGridMeterMessageMs : lastGridMeterMessageMs = Date.now();
+  const automationEnabled = ((_a = await adapter.getStateAsync("adapterAutomation.automationEnabled")) == null ? void 0 : _a.val) === true;
+  const timeoutState = await adapter.getStateAsync("adapterAutomation.gridMeterTimeout");
+  const timeoutMin = typeof (timeoutState == null ? void 0 : timeoutState.val) === "number" ? timeoutState.val : DEFAULT_GRID_METER_TIMEOUT_MIN;
+  if (!automationEnabled || timeoutMin <= 0 || Date.now() - lastGridMeterMessageMs < timeoutMin * 60 * 1e3) {
+    isGridMeterSilent = false;
+    return;
+  }
+  if (isRunning) {
+    return;
+  }
+  isRunning = true;
+  const generation = automationGeneration;
+  try {
+    if (!isGridMeterSilent) {
+      isGridMeterSilent = true;
+      lastGridMeterValue = void 0;
+      adapter.log.warn(
+        `${LOG} The grid meter (automation trigger state) has sent no value for ${timeoutMin} minutes, setting all devices to 0W until it's back (except for grid charging)!`
+      );
+    }
+    for (const device of getAutomationDevices(adapter)) {
+      const state = getDeviceState(device);
+      state.enabled = await isDeviceEnabled(adapter, device);
+      if (!state.enabled) {
+        continue;
+      }
+      await refreshChargeSwitches(adapter, device);
+      if (generation !== automationGeneration || !isGridMeterSilent) {
+        return;
+      }
+      if (state.forceAcCharging && state.soc < 100) {
+        const isCharging = await forceChargeWithoutGridMeter(adapter, device, generation);
+        await publishDeviceTask(adapter, device, isCharging ? "forceCharging" : "chargeBlocked", false);
+      } else {
+        await releaseDeviceToZero(adapter, device, "Grid meter sends no values");
+        await publishDeviceStatus(adapter, device, import_deviceStatus.DEVICE_STATUS_GRID_METER_SILENT);
+      }
+    }
+  } finally {
+    isRunning = false;
   }
 };
 const stopDeviceAutomation = async (adapter, device) => {
@@ -503,7 +631,7 @@ const getChargeBudgets = (devices, acBudget) => {
 };
 const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
   var _a, _b;
-  if (isRunning || lastGridMeterValue === currentGridMeterValue) {
+  if (isRunning) {
     return;
   }
   isRunning = true;
@@ -516,6 +644,7 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       }
       return;
     }
+    const isSameGridMeterValue = lastGridMeterValue === currentGridMeterValue;
     lastGridMeterValue = currentGridMeterValue;
     const devices = getOrderedAutomationDevices(adapter);
     await publishDeviceOrder(adapter, devices);
@@ -523,8 +652,7 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       return;
     }
     const now = Date.now();
-    const minIdleBeforeChargeState = await adapter.getStateAsync("adapterAutomation.minIdleBeforeCharge");
-    const minIdleBeforeChargeMs = typeof (minIdleBeforeChargeState == null ? void 0 : minIdleBeforeChargeState.val) === "number" ? Math.max(minIdleBeforeChargeState.val * 1e3, MIN_IDLE_BEFORE_CHARGE_MIN_MS) : DEFAULT_MIN_IDLE_BEFORE_CHARGE_MS;
+    const minIdleBeforeChargeMs = await getMinIdleBeforeChargeMs(adapter);
     const isOtherDeviceSurplusCharging = devices.some((device, index) => {
       const state = getDeviceState(device);
       return index !== 0 && state.enabled && !state.forceAcCharging && canSurplusCharge(device) && state.currentLimit < -getMinLimit(device);
@@ -533,21 +661,7 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       const id = deviceId(device);
       const state = getDeviceState(device);
       state.enabled = await isDeviceEnabled(adapter, device);
-      const isAcChargingDisabledSet = await isAcChargingDisabled(adapter, device);
-      const isForceAcChargingSet = await isForceAcCharging(adapter, device);
-      const evcc = (0, import_evccControl.getEvccOverride)();
-      state.forceAcCharging = (isForceAcChargingSet || evcc.forceAcCharging && device.canChargeByAc) && !isAcChargingDisabledSet;
-      state.disableAcCharging = isAcChargingDisabledSet || evcc.disableAcCharging && !state.forceAcCharging;
-      if (isForceAcChargingSet && isAcChargingDisabledSet) {
-        if (!forceAcChargingConflicts.has(id)) {
-          forceAcChargingConflicts.add(id);
-          adapter.log.error(
-            `${LOG} 'forceAcCharging' is set for '${device.deviceKey}', but 'disableAcCharging' is on - not charging!`
-          );
-        }
-      } else {
-        forceAcChargingConflicts.delete(id);
-      }
+      await refreshChargeSwitches(adapter, device);
       state.acChargingAllowed = await isAcChargingAllowed(adapter, device);
       state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
       state.disableDischarge = await isDischargeDisabled(adapter, device);
@@ -592,6 +706,10 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       );
     });
     const enabledDevices = devices.filter((device) => getDeviceState(device).enabled);
+    const hasDisallowedLimit = enabledDevices.some(isLimitDisallowed);
+    if (isSameGridMeterValue && !hasDisallowedLimit) {
+      return;
+    }
     const currentFeedIn = enabledDevices.reduce(
       (sum, device) => sum + Math.max(getDeviceState(device).currentLimit, 0),
       0
@@ -628,7 +746,7 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
     const surplusSetPoint = setPoint - SURPLUS_SETPOINT_BUFFER_W;
     const deadBandUpper = setPoint < 0 ? 0 : setPoint + 10;
     const deadBandTarget = (setPoint + deadBandUpper) / 2;
-    if (currentGridMeterValue > setPoint && currentGridMeterValue < deadBandUpper) {
+    if (currentGridMeterValue > setPoint && currentGridMeterValue < deadBandUpper && !hasDisallowedLimit) {
       if (!inDeadBand) {
         adapter.log.debug(
           `${LOG} currentGridMeterValue=${currentGridMeterValue} is within the acceptable range of setPoint=${setPoint} and deadBandUpper=${deadBandUpper}`
@@ -1113,6 +1231,8 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   checkAutomationCurrentLimit,
+  checkGridMeter,
+  noteGridMeterMessage,
   refreshAutomationStatuses,
   resetAdapterAutomationController,
   runZeroFeedInAutomation,

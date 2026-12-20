@@ -2,6 +2,7 @@ import { scheduleJob } from "node-schedule";
 import type { ZendureSolarflow } from "../main";
 import {
   checkAutomationCurrentLimit,
+  checkGridMeter,
   refreshAutomationStatuses,
   sortAutomationDevices,
   updateAutomationDeviceMetrics,
@@ -165,6 +166,7 @@ export const startAdapterAutomationJob = (adapter: ZendureSolarflow): void => {
     await refreshEvccControl(adapter);
     await updateAutomationDeviceMetrics(adapter);
     await checkAutomationCurrentLimit(adapter);
+    await checkGridMeter(adapter);
     await refreshAutomationStatuses(adapter);
 
     for (const device of adapter.zenIobDeviceList) {

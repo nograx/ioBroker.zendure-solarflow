@@ -17,6 +17,7 @@ import {
   startZenSdkDataRefreshJob,
 } from "./services/jobSchedule";
 import {
+  noteGridMeterMessage,
   resetAdapterAutomationController,
   runZeroFeedInAutomation,
   stopAdapterAutomation,
@@ -326,6 +327,25 @@ export class ZendureSolarflow extends utils.Adapter {
         native: {},
       });
 
+      await this.extendObject("adapterAutomation.gridMeterTimeout", {
+        type: "state",
+        common: {
+          name: {
+            de: "Zeit ohne Werte des Stromzählers, nach der alle Geräte auf 0 W gesetzt werden (0 = aus)",
+            en: "Time without values of the grid meter after which all devices are set to 0 W (0 = off)",
+          },
+          type: "number",
+          desc: "gridMeterTimeout",
+          role: "level",
+          read: true,
+          write: true,
+          unit: "min",
+          min: 0,
+          def: 5,
+        },
+        native: {},
+      });
+
       await this.extendObject("adapterAutomation.deviceOrder", {
         type: "state",
         common: {
@@ -357,6 +377,7 @@ export class ZendureSolarflow extends utils.Adapter {
       await ensureDefaultValue("adapterAutomation.acOnlyPenalty", 50);
       await ensureDefaultValue("adapterAutomation.surplusChargeTrigger", 100);
       await ensureDefaultValue("adapterAutomation.minIdleBeforeCharge", 60);
+      await ensureDefaultValue("adapterAutomation.gridMeterTimeout", 5);
     }
 
     switch (this.config.connectionMode) {
@@ -961,6 +982,8 @@ export class ZendureSolarflow extends utils.Adapter {
       );
       return;
     }
+
+    noteGridMeterMessage(this);
 
     // The automation calculates in W
     const power = Number(state.val) * trigger.factor;

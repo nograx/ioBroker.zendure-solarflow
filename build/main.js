@@ -303,6 +303,24 @@ class ZendureSolarflow extends utils.Adapter {
         },
         native: {}
       });
+      await this.extendObject("adapterAutomation.gridMeterTimeout", {
+        type: "state",
+        common: {
+          name: {
+            de: "Zeit ohne Werte des Stromz\xE4hlers, nach der alle Ger\xE4te auf 0 W gesetzt werden (0 = aus)",
+            en: "Time without values of the grid meter after which all devices are set to 0 W (0 = off)"
+          },
+          type: "number",
+          desc: "gridMeterTimeout",
+          role: "level",
+          read: true,
+          write: true,
+          unit: "min",
+          min: 0,
+          def: 5
+        },
+        native: {}
+      });
       await this.extendObject("adapterAutomation.deviceOrder", {
         type: "state",
         common: {
@@ -332,6 +350,7 @@ class ZendureSolarflow extends utils.Adapter {
       await ensureDefaultValue("adapterAutomation.acOnlyPenalty", 50);
       await ensureDefaultValue("adapterAutomation.surplusChargeTrigger", 100);
       await ensureDefaultValue("adapterAutomation.minIdleBeforeCharge", 60);
+      await ensureDefaultValue("adapterAutomation.gridMeterTimeout", 5);
     }
     switch (this.config.connectionMode) {
       case "authKey": {
@@ -786,6 +805,7 @@ class ZendureSolarflow extends utils.Adapter {
       );
       return;
     }
+    (0, import_adapterAutomation.noteGridMeterMessage)(this);
     const power = Number(state.val) * trigger.factor;
     if (trigger.role === "grid") {
       void (0, import_adapterAutomation.runZeroFeedInAutomation)(this, power);
