@@ -237,13 +237,16 @@
     "useAddionalLocalMqtt": false,
     "relayMqttToCloud": false,
     "useZenSDK": true,
+    "resetSmartModeInStandby": false,
     "useMdnsDiscovery": true,
     "zenSdkDeviceIps": [],
     "enableAutomation": false,
     "automationTriggerStateId": "",
     "automationTriggerMode": "single",
     "automationTriggerImportStateId": "",
-    "automationTriggerExportStateId": ""
+    "automationTriggerExportStateId": "",
+    "evccBatteryModeStateId": "",
+    "evccChargeBlockStateId": ""
   },
   "encryptedNative": [
     "password"

@@ -6,6 +6,7 @@ import {
   sortAutomationDevices,
   updateAutomationDeviceMetrics,
 } from "./adapterAutomation/adapterAutomation";
+import { refreshEvccControl } from "./adapterAutomation/evccControl";
 
 export const startRefreshAccessTokenTimerJob = (adapter: ZendureSolarflow): void => {
   // Restart adapter every 3 hours
@@ -161,6 +162,7 @@ export const startAdapterAutomationJob = (adapter: ZendureSolarflow): void => {
   })();
 
   adapter.adapterAutomationMetricsJob = scheduleJob("*/1 * * * *", async () => {
+    await refreshEvccControl(adapter);
     await updateAutomationDeviceMetrics(adapter);
     await checkAutomationCurrentLimit(adapter);
     await refreshAutomationStatuses(adapter);

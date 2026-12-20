@@ -3,6 +3,10 @@ import type { ZendureSolarflow } from "../../main";
 import type { IZenIobDeviceDetails } from "../IZenIobDeviceDetails";
 import { ZenIobDevice } from "./ZenIobDevice";
 
+// How long the automation limit must be 0 before smartMode is turned off (setting 'resetSmartModeInStandby')
+const SMART_MODE_RESET_DELAY_MS = 10 * 60 * 1000;
+const SMART_MODE_RESET_CHECK_INTERVAL_MS = 60 * 1000;
+
 /**
  * Intermediate class for devices that support zenSDK automation.
  * Contains the common zenSDK automation logic to avoid code duplication.
@@ -28,24 +32,76 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
   }
 
   private resetSmartModeInterval?: ioBroker.Interval;
+  /** Since when the automation limit is 0, undefined while charging or feeding in. */
+  private standbySince?: number;
+  /** The last write that turned smartMode off in standby, until smartMode is turned on again. */
+  private smartModeReset?: Promise<boolean>;
 
   /**
-   * smartMode may only be turned off when it is still on, solar input is below 50 W
-   * and the battery level is below 98 %.
+   * Turns smartMode off once the automation limit has been 0 for 10 minutes, so a brief standby doesn't cause writes to
+   * flash memory. Setting the limit to 0 again doesn't restart the delay.
    */
-  private async shouldResetSmartMode(): Promise<boolean> {
-    const smartMode = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.smartMode`);
-    if (!smartMode || smartMode.val == 0) {
-      return false;
+  private startSmartModeReset(): void {
+    if (this.standbySince !== undefined) {
+      return;
     }
 
-    const solarInputPower = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.solarInputPower`);
-    const electricLevel = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.electricLevel`);
+    const standbySince = Date.now();
+    this.standbySince = standbySince;
 
-    const solar = solarInputPower?.val != null ? Number(solarInputPower.val) : 0;
-    const soc = electricLevel?.val != null ? Number(electricLevel.val) : 0;
+    const interval = this.adapter.setInterval(async () => {
+      if (Date.now() - standbySince < SMART_MODE_RESET_DELAY_MS) {
+        return;
+      }
 
-    return solar < 50 && soc < 98;
+      const smartMode = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.smartMode`);
+      // Already off (or unknown), or the standby ended while the state was read
+      if (!smartMode || smartMode.val == 0 || this.resetSmartModeInterval !== interval) {
+        return;
+      }
+
+      this.adapter.log.debug(
+        `[startSmartModeReset] Automation limit of device ${this.deviceKey} is 0 for at least 10 minutes, turning smartMode off!`,
+      );
+      this.smartModeReset = this.updateProperty("smartMode", 0);
+
+      // If the write failed, it's repeated with the next check
+      if ((await this.smartModeReset) && this.resetSmartModeInterval === interval) {
+        this.adapter.clearInterval(interval);
+        this.resetSmartModeInterval = undefined;
+      }
+    }, SMART_MODE_RESET_CHECK_INTERVAL_MS);
+    this.resetSmartModeInterval = interval;
+  }
+
+  private stopSmartModeReset(): void {
+    this.standbySince = undefined;
+    if (this.resetSmartModeInterval) {
+      this.adapter.clearInterval(this.resetSmartModeInterval);
+      this.resetSmartModeInterval = undefined;
+    }
+  }
+
+  /**
+   * Turns smartMode on if necessary, so the following writes go to RAM instead of flash.
+   *
+   * @param currentSmartMode the last reported smartMode
+   * @returns false if the write failed
+   */
+  private async ensureSmartMode(currentSmartMode: ioBroker.State | null | undefined): Promise<boolean> {
+    // After smartMode was turned off in standby, the reported state may still be the old one
+    const wasReset = this.smartModeReset !== undefined;
+    await this.smartModeReset;
+
+    if (!wasReset && (!currentSmartMode || currentSmartMode.val == 1)) {
+      return true;
+    }
+
+    const success = await this.updateProperty("smartMode", 1);
+    if (success) {
+      this.smartModeReset = undefined;
+    }
+    return success;
   }
 
   public async setDeviceAutomationInOutLimit(
@@ -53,11 +109,6 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
   ): Promise<void> {
     if (this.productKey && this.deviceKey) {
       this.adapter.log.debug(`[setDeviceAutomationInOutLimit] Set device Automation limit to ${limit}!`);
-
-      if (this.resetSmartModeInterval) {
-        this.adapter.clearInterval(this.resetSmartModeInterval);
-        this.resetSmartModeInterval = undefined;
-      }
 
       if (limit) {
         limit = Math.round(limit);
@@ -95,6 +146,10 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
         limit = this.maxOutputLimit;
       }
 
+      if (limit !== 0) {
+        this.stopSmartModeReset();
+      }
+
       if (this.deviceConnectionMode == DeviceConnectionMode.zenSDK) {
         this.adapter.log.debug(
           `[setDeviceAutomationInOutLimit] Using zenSDK to set input/outputlimit in combination with acMode and smartMode!`,
@@ -110,9 +165,7 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
         if (limit < 0) {
           // Charging mode
           // Enable smartMode first, so the following writes go to RAM instead of flash
-          if (currentSmartMode && currentSmartMode.val != 1) {
-            results.push(await this.updateProperty("smartMode", 1));
-          }
+          results.push(await this.ensureSmartMode(currentSmartMode));
 
           if (currentAcMode && currentAcMode.val != 1) {
             results.push(await this.updateProperty("acMode", 1));
@@ -128,9 +181,7 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
         } else if (limit > 0) {
           // Discharging mode
           // Enable smartMode first, so the following writes go to RAM instead of flash
-          if (currentSmartMode && currentSmartMode.val != 1) {
-            results.push(await this.updateProperty("smartMode", 1));
-          }
+          results.push(await this.ensureSmartMode(currentSmartMode));
 
           if (currentAcMode && currentAcMode.val != 2) {
             results.push(await this.updateProperty("acMode", 2));
@@ -156,24 +207,10 @@ export abstract class ZenSdkIobDevice extends ZenIobDevice {
           // acMode is deliberately kept as it is in standby: zenSDK only accepts acMode 1 and 2, and with acMode 0
           // some devices (e.g. Solarflow 2400 AC+) charge from the grid at chargeMaxLimit despite inputLimit 0.
 
-          // smartMode is deliberately left on in standby (no longer reset to 0).
-          // // Keep smartMode on for a while after idling, so a brief standby doesn't immediately turn it off again
-          // // if the device is asked to resume charging/discharging shortly after. maxclaudi suggested a longer
-          // // delay; 10 minutes was chosen. After that, smartMode is only turned off once solar input is low
-          // // and the battery is not (nearly) full, which is checked periodically while in standby.
-          // const standbySince = Date.now();
-          // this.resetSmartModeInterval = this.adapter.setInterval(async () => {
-          //   if (Date.now() - standbySince < 10 * 60 * 1000) {
-          //     return;
-          //   }
-          //   if (await this.shouldResetSmartMode()) {
-          //     if (this.resetSmartModeInterval) {
-          //       this.adapter.clearInterval(this.resetSmartModeInterval);
-          //       this.resetSmartModeInterval = undefined;
-          //     }
-          //     await this.updateProperty("smartMode", 0);
-          //   }
-          // }, 60 * 1000);
+          // smartMode is left on in standby, unless the user wants it to be turned off (written to flash memory)
+          if (this.adapter.config.resetSmartModeInStandby) {
+            this.startSmartModeReset();
+          }
         }
 
         // Check if all updates were successful

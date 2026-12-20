@@ -29,6 +29,7 @@ __export(adapterAutomation_exports, {
 });
 module.exports = __toCommonJS(adapterAutomation_exports);
 var import_deviceStatus = require("./deviceStatus");
+var import_evccControl = require("./evccControl");
 const LOG = "[adapterAutomation]";
 const EXPONENT = 1.8;
 const INVERTER_MIN_HOLD_MS = 5 * 60 * 1e3;
@@ -277,6 +278,9 @@ const isFeedInSolarOnly = async (adapter, device) => {
   return (state == null ? void 0 : state.val) === true;
 };
 const isDischargeDisabled = async (adapter, device) => {
+  if ((0, import_evccControl.getEvccOverride)().disableDischarge) {
+    return true;
+  }
   const state = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.disableDischarge`);
   return (state == null ? void 0 : state.val) === true;
 };
@@ -353,7 +357,7 @@ const sortAutomationDevices = async (adapter) => {
   };
   for (const device of devices) {
     getDeviceState(device).acChargingAllowed = await isAcChargingAllowed(adapter, device);
-    getDeviceState(device).disableAcCharging = await isAcChargingDisabled(adapter, device);
+    getDeviceState(device).disableAcCharging = await isAcChargingDisabled(adapter, device) || (0, import_evccControl.getEvccOverride)().disableAcCharging;
   }
   const isPenalized = (device) => canSurplusCharge(device);
   const nonPenalized = devices.filter((device) => !isPenalized(device));
@@ -529,10 +533,12 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       const id = deviceId(device);
       const state = getDeviceState(device);
       state.enabled = await isDeviceEnabled(adapter, device);
-      state.disableAcCharging = await isAcChargingDisabled(adapter, device);
+      const isAcChargingDisabledSet = await isAcChargingDisabled(adapter, device);
       const isForceAcChargingSet = await isForceAcCharging(adapter, device);
-      state.forceAcCharging = isForceAcChargingSet && !state.disableAcCharging;
-      if (isForceAcChargingSet && state.disableAcCharging) {
+      const evcc = (0, import_evccControl.getEvccOverride)();
+      state.forceAcCharging = (isForceAcChargingSet || evcc.forceAcCharging && device.canChargeByAc) && !isAcChargingDisabledSet;
+      state.disableAcCharging = isAcChargingDisabledSet || evcc.disableAcCharging && !state.forceAcCharging;
+      if (isForceAcChargingSet && isAcChargingDisabledSet) {
         if (!forceAcChargingConflicts.has(id)) {
           forceAcChargingConflicts.add(id);
           adapter.log.error(

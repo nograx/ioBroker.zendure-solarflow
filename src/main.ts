@@ -22,6 +22,7 @@ import {
   stopAdapterAutomation,
   stopDeviceAutomation,
 } from "./services/adapterAutomation/adapterAutomation";
+import { isEvccControlState, refreshEvccControl, startEvccControl } from "./services/adapterAutomation/evccControl";
 import { LocalMqttService } from "./services/mqtt/localMqttService";
 import type { IZenIobDeviceDetails } from "./models/IZenIobDeviceDetails";
 import { CloudMqttService } from "./services/mqtt/cloudMqttService";
@@ -581,6 +582,8 @@ export class ZendureSolarflow extends utils.Adapter {
     }
 
     if (this.config.enableAutomation) {
+      // Before the trigger states are subscribed, so the first control cycle already knows evcc's battery mode
+      await startEvccControl(this);
       await this.setupAutomationTriggers();
 
       this.subscribeStates("adapterAutomation.automationEnabled");
@@ -802,6 +805,11 @@ export class ZendureSolarflow extends utils.Adapter {
 
     if (id === `${this.namespace}.adapterAutomation.automationEnabled`) {
       this.onAdapterAutomationEnabledChange(state);
+      return;
+    }
+
+    if (isEvccControlState(this, id)) {
+      void refreshEvccControl(this);
       return;
     }
 

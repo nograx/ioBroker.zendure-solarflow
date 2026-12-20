@@ -35,6 +35,7 @@ var utils = __toESM(require("@iobroker/adapter-core"));
 var import_zenWebService = require("./services/zenWebService");
 var import_jobSchedule = require("./services/jobSchedule");
 var import_adapterAutomation = require("./services/adapterAutomation/adapterAutomation");
+var import_evccControl = require("./services/adapterAutomation/evccControl");
 var import_localMqttService = require("./services/mqtt/localMqttService");
 var import_cloudMqttService = require("./services/mqtt/cloudMqttService");
 var import_mdnsDiscoveryService = require("./services/mdnsDiscoveryService");
@@ -490,6 +491,7 @@ class ZendureSolarflow extends utils.Adapter {
         break;
     }
     if (this.config.enableAutomation) {
+      await (0, import_evccControl.startEvccControl)(this);
       await this.setupAutomationTriggers();
       this.subscribeStates("adapterAutomation.automationEnabled");
       (0, import_jobSchedule.startAdapterAutomationJob)(this);
@@ -661,6 +663,10 @@ class ZendureSolarflow extends utils.Adapter {
     }
     if (id === `${this.namespace}.adapterAutomation.automationEnabled`) {
       this.onAdapterAutomationEnabledChange(state);
+      return;
+    }
+    if ((0, import_evccControl.isEvccControlState)(this, id)) {
+      void (0, import_evccControl.refreshEvccControl)(this);
       return;
     }
     const [, , productKey, deviceKey, folder, stateName] = id.split(".");

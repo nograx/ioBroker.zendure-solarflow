@@ -28,6 +28,8 @@ declare global {
       fullChargeIfNeeded: boolean;
       dischargeLimit: number;
       useRestart: boolean;
+      /** Turn smartMode of zenSDK devices off after 10 minutes in standby (written to flash memory). */
+      resetSmartModeInStandby: boolean;
       enableAutomation: boolean;
       /** Net grid power state (positive = import, negative = export), used in automationTriggerMode 'single'. */
       automationTriggerStateId: string;
@@ -37,6 +39,10 @@ declare global {
       automationTriggerImportStateId: string;
       /** Grid export power state (0 or positive), used in automationTriggerMode 'separate'. */
       automationTriggerExportStateId: string;
+      /** Current battery mode of evcc (evcc adapter, MQTT or own state), empty = off. */
+      evccBatteryModeStateId: string;
+      /** Optional: evcc doesn't charge from the grid while this state is on. */
+      evccChargeBlockStateId: string;
     }
   }
 }

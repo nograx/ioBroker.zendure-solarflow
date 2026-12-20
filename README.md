@@ -86,6 +86,8 @@ Both tools force the default MQTT port (1883, or 8883 with SSL) and require auth
 
 To control charging/feed-in via script or Blockly, use the **`setDeviceAutomationInOutLimit`** control parameter - it controls the device without writing to flash memory. Negative values trigger charging from grid.
 
+Optional for zenSDK devices: the adapter setting **Turn off smartMode in standby** (default off) turns `smartMode` off once the limit has been 0 for 10 minutes. ⚠️ This writes the mode to the device's flash memory, but may reduce the standby consumption. `smartMode` is turned on again before the next limit is set.
+
 ## Adapter Automation (Zero Feed-In Control)
 
 The adapter includes a built-in zero feed-in controller. It reads your grid meter and continuously adjusts `setDeviceAutomationInOutLimit` of all participating devices, so that the grid power stays close to a configurable setpoint - no external script needed. It works with a single device as well as with a fleet of multiple devices.
@@ -116,6 +118,8 @@ Global (`zendure-solarflow.X.adapterAutomation.*`):
 | `minIdleBeforeCharge`             | `60`    | Time in seconds a device must be idle (neither charging nor feeding in) before it may start charging. Minimum `5`.                                                                                     |
 | `ignoreSuggestedInverseMaxPower`  | `false` | If `true`, the device's `inverseMaxPower` is used as maximum output instead of the suggested value (see below).                                                                                        |
 | `suggestedInverseMaxPowerPerPack` | `false` | If `true`, the fixed power tiers of the suggested maximum output (60-500 W) apply per battery pack and are multiplied by the device's `packNum`.                                                       |
+| `evccControlEnabled`              | `true`  | Only if an evcc battery mode state is selected: `false` pauses the control by evcc, e.g. to use your own charging schedule.                                                                            |
+| `evccStatus`                      |         | Read-only. Applied mode of evcc (see [Control by evcc](#control-by-evcc)), or `chargeBlocked` (grid charging blocked), `paused` or `unavailable`.                                                      |
 | `deviceOrder`                     |         | Read-only. Current device order, the first device is the lead device.                                                                                                                                  |
 
 Per device (`<productKey>.<deviceKey>.adapterAutomation.*`):
@@ -165,6 +169,28 @@ Status codes of `<device>.adapterAutomation.status`. The labels (`common.states`
 - **Charging safety:** A device only switches to charging after it has been idle at 0 W for at least `minIdleBeforeCharge` seconds (default 60), so it does not flip directly between discharging and charging. While a surplus is confirmed, a device waiting in feed-in standby is released after `minIdleBeforeCharge` instead of 3 minutes, so it can start charging.
 - **Charge control:** The charge power is calculated directly from the grid value without the devices' own (reported) charge power, so it reaches the surplus in one or two steps. After each change it is held until the devices have reached and reported their new charge power (10-30 s); a clear grid import (more than 300 W) reduces it immediately.
 
+### Control by evcc
+
+If [evcc](https://evcc.io) manages your home battery (e.g. with its optimizer, "battery grid charging" or "prevent discharge during fast charging"), the automation can implement evcc's battery mode - no script needed. evcc decides _when_ to charge or to save the battery, the adapter controls the devices.
+
+1. In the adapter settings, section **Automation**, select the **evcc battery mode** state. Any of these works:
+   - [evcc adapter](https://github.com/newan/ioBroker.evcc): `evcc.X.status.batteryMode` (not `control.batteryMode`, which is a request to evcc)
+   - MQTT (evcc publishes to an ioBroker MQTT adapter): `mqtt.X.evcc.site.batteryMode`
+   - your own state with evcc's mode as text or number
+2. Optional: select a state that blocks grid charging by evcc while it is on, e.g. a contact for the power limitation by the grid operator (§14a EnWG in Germany).
+
+| evcc mode (number)                    | Effect on all devices with `automationEnabled`                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `normal` (1)                          | Regular zero feed-in control                                                                                   |
+| `holddischarge` (2), formerly `hold`  | Like `disableDischarge`: the battery is not discharged, charging from surplus is still possible                |
+| `charge` (3)                          | Like `forceAcCharging` plus `disableDischarge`: devices that can charge by AC charge at their `chargeMaxLimit` |
+| `holdcharge` (4)                      | No AC charging from surplus. Solar input connected directly to a device can't be blocked and still charges it  |
+| `discharge` (5), `unknown` (0), other | Not supported, treated like `normal` (with a warning in the log)                                               |
+
+evcc's demand is applied on top of the switches of each device, the switches themselves are not changed. They have priority: `disableAcCharging` excludes an AC-only device from grid charging by evcc.
+
+If there is no sign of life from evcc for 15 minutes (MQTT: `mqtt.X.evcc.updated`, evcc adapter: its connection), the automation returns to `normal` until evcc is back. This can't be detected for your own states.
+
 ## Notes
 
 This adapter authenticates on the official MQTT servers using the Cloud Authorization Code, which you can generate in the Zendure app.
@@ -184,7 +210,9 @@ For more details and for information on how to disable error reporting, see the 
 
 ### **WORK IN PROGRESS**
 
-- zenSDK devices: `acMode` is no longer reset to 0 in standby (limit 0 W). 0 is not officially supported by zenSDK.
+- Adapter automation: New optional control by evcc - select the battery mode state of evcc (evcc adapter, MQTT or own state) in the adapter settings, and the automation charges from the grid or saves the battery on demand of evcc
+- zenSDK devices: New setting to turn `smartMode` off after 10 minutes in standby (limit 0 W), off by default. This writes to the device's flash memory, but may reduce the standby consumption
+- zenSDK devices: `acMode` is no longer reset to 0 in standby (limit 0 W). 0 is not officially supported by zenSDK
 - Adapter automation: The unit of the trigger state is now taken into account - values in kW are converted to W (W is assumed if the state has no unit)
 - Adapter automation: New setting to use two trigger states, one for grid import and one for grid export, instead of one grid power state (default stays one state)
 

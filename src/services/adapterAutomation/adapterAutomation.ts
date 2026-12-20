@@ -7,6 +7,7 @@ import {
   type DeviceTask,
   getDeviceTaskCode,
 } from "./deviceStatus";
+import { getEvccOverride } from "./evccControl";
 
 const LOG = "[adapterAutomation]";
 
@@ -190,7 +191,7 @@ const FEED_IN_INTEGRAL_BAND_W = 100;
 interface IAutomationDeviceState {
   /** Whether this device's own 'adapterAutomation.automationEnabled' switch is on, refreshed once per cycle. */
   enabled: boolean;
-  /** Whether this device's 'adapterAutomation.forceAcCharging' switch is on, refreshed once per cycle. */
+  /** Whether this device is charged by 'adapterAutomation.forceAcCharging' or by evcc, refreshed once per cycle. */
   forceAcCharging: boolean;
   /**
    * Whether this (non AC-only) device's 'adapterAutomation.acChargingAllowed' switch is on, refreshed once per
@@ -638,7 +639,11 @@ const isFeedInSolarOnly = async (adapter: ZendureSolarflow, device: ZenIobDevice
   return state?.val === true;
 };
 
+// Set by the device's switch or demanded by evcc (see evccControl).
 const isDischargeDisabled = async (adapter: ZendureSolarflow, device: ZenIobDevice): Promise<boolean> => {
+  if (getEvccOverride().disableDischarge) {
+    return true;
+  }
   const state = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.disableDischarge`);
   return state?.val === true;
 };
@@ -784,7 +789,8 @@ export const sortAutomationDevices = async (adapter: ZendureSolarflow): Promise<
   // Refreshed here too, since the sort may run before the first control cycle (e.g. at adapter start).
   for (const device of devices) {
     getDeviceState(device).acChargingAllowed = await isAcChargingAllowed(adapter, device);
-    getDeviceState(device).disableAcCharging = await isAcChargingDisabled(adapter, device);
+    getDeviceState(device).disableAcCharging =
+      (await isAcChargingDisabled(adapter, device)) || getEvccOverride().disableAcCharging;
   }
 
   // Same devices as canSurplusCharge: AC-only, or allowed to charge from surplus.
@@ -1120,10 +1126,15 @@ export const runZeroFeedInAutomation = async (
       const state = getDeviceState(device);
 
       state.enabled = await isDeviceEnabled(adapter, device);
-      state.disableAcCharging = await isAcChargingDisabled(adapter, device);
+      const isAcChargingDisabledSet = await isAcChargingDisabled(adapter, device);
       const isForceAcChargingSet = await isForceAcCharging(adapter, device);
-      state.forceAcCharging = isForceAcChargingSet && !state.disableAcCharging;
-      if (isForceAcChargingSet && state.disableAcCharging) {
+      // evcc's demands apply on top of the device's switches. The switches have priority: 'disableAcCharging'
+      // excludes a device from grid charging by evcc, 'forceAcCharging' also charges while evcc blocks charging.
+      const evcc = getEvccOverride();
+      state.forceAcCharging =
+        (isForceAcChargingSet || (evcc.forceAcCharging && device.canChargeByAc)) && !isAcChargingDisabledSet;
+      state.disableAcCharging = isAcChargingDisabledSet || (evcc.disableAcCharging && !state.forceAcCharging);
+      if (isForceAcChargingSet && isAcChargingDisabledSet) {
         if (!forceAcChargingConflicts.has(id)) {
           forceAcChargingConflicts.add(id);
           adapter.log.error(

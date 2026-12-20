@@ -23,6 +23,8 @@ __export(ZenSdkIobDevice_exports, {
 module.exports = __toCommonJS(ZenSdkIobDevice_exports);
 var import_enums = require("../../helpers/enums");
 var import_ZenIobDevice = require("./ZenIobDevice");
+const SMART_MODE_RESET_DELAY_MS = 10 * 60 * 1e3;
+const SMART_MODE_RESET_CHECK_INTERVAL_MS = 60 * 1e3;
 class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
   constructor(_adapter, _productKey, _deviceKey, _productName, _deviceName, _zenHaDeviceDetails) {
     super(
@@ -37,28 +39,67 @@ class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
     );
   }
   resetSmartModeInterval;
+  /** Since when the automation limit is 0, undefined while charging or feeding in. */
+  standbySince;
+  /** The last write that turned smartMode off in standby, until smartMode is turned on again. */
+  smartModeReset;
   /**
-   * smartMode may only be turned off when it is still on, solar input is below 50 W
-   * and the battery level is below 98 %.
+   * Turns smartMode off once the automation limit has been 0 for 10 minutes, so a brief standby doesn't cause writes to
+   * flash memory. Setting the limit to 0 again doesn't restart the delay.
    */
-  async shouldResetSmartMode() {
-    const smartMode = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.smartMode`);
-    if (!smartMode || smartMode.val == 0) {
-      return false;
+  startSmartModeReset() {
+    if (this.standbySince !== void 0) {
+      return;
     }
-    const solarInputPower = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.solarInputPower`);
-    const electricLevel = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.electricLevel`);
-    const solar = (solarInputPower == null ? void 0 : solarInputPower.val) != null ? Number(solarInputPower.val) : 0;
-    const soc = (electricLevel == null ? void 0 : electricLevel.val) != null ? Number(electricLevel.val) : 0;
-    return solar < 50 && soc < 98;
+    const standbySince = Date.now();
+    this.standbySince = standbySince;
+    const interval = this.adapter.setInterval(async () => {
+      if (Date.now() - standbySince < SMART_MODE_RESET_DELAY_MS) {
+        return;
+      }
+      const smartMode = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.smartMode`);
+      if (!smartMode || smartMode.val == 0 || this.resetSmartModeInterval !== interval) {
+        return;
+      }
+      this.adapter.log.debug(
+        `[startSmartModeReset] Automation limit of device ${this.deviceKey} is 0 for at least 10 minutes, turning smartMode off!`
+      );
+      this.smartModeReset = this.updateProperty("smartMode", 0);
+      if (await this.smartModeReset && this.resetSmartModeInterval === interval) {
+        this.adapter.clearInterval(interval);
+        this.resetSmartModeInterval = void 0;
+      }
+    }, SMART_MODE_RESET_CHECK_INTERVAL_MS);
+    this.resetSmartModeInterval = interval;
+  }
+  stopSmartModeReset() {
+    this.standbySince = void 0;
+    if (this.resetSmartModeInterval) {
+      this.adapter.clearInterval(this.resetSmartModeInterval);
+      this.resetSmartModeInterval = void 0;
+    }
+  }
+  /**
+   * Turns smartMode on if necessary, so the following writes go to RAM instead of flash.
+   *
+   * @param currentSmartMode the last reported smartMode
+   * @returns false if the write failed
+   */
+  async ensureSmartMode(currentSmartMode) {
+    const wasReset = this.smartModeReset !== void 0;
+    await this.smartModeReset;
+    if (!wasReset && (!currentSmartMode || currentSmartMode.val == 1)) {
+      return true;
+    }
+    const success = await this.updateProperty("smartMode", 1);
+    if (success) {
+      this.smartModeReset = void 0;
+    }
+    return success;
   }
   async setDeviceAutomationInOutLimit(limit) {
     if (this.productKey && this.deviceKey) {
       this.adapter.log.debug(`[setDeviceAutomationInOutLimit] Set device Automation limit to ${limit}!`);
-      if (this.resetSmartModeInterval) {
-        this.adapter.clearInterval(this.resetSmartModeInterval);
-        this.resetSmartModeInterval = void 0;
-      }
       if (limit) {
         limit = Math.round(limit);
       } else {
@@ -89,6 +130,9 @@ class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
         );
         limit = this.maxOutputLimit;
       }
+      if (limit !== 0) {
+        this.stopSmartModeReset();
+      }
       if (this.deviceConnectionMode == import_enums.DeviceConnectionMode.zenSDK) {
         this.adapter.log.debug(
           `[setDeviceAutomationInOutLimit] Using zenSDK to set input/outputlimit in combination with acMode and smartMode!`
@@ -99,9 +143,7 @@ class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
         const currentOutputLimit = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.outputLimit`);
         const results = [];
         if (limit < 0) {
-          if (currentSmartMode && currentSmartMode.val != 1) {
-            results.push(await this.updateProperty("smartMode", 1));
-          }
+          results.push(await this.ensureSmartMode(currentSmartMode));
           if (currentAcMode && currentAcMode.val != 1) {
             results.push(await this.updateProperty("acMode", 1));
           }
@@ -112,9 +154,7 @@ class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
             results.push(await this.updateProperty("inputLimit", Math.abs(limit)));
           }
         } else if (limit > 0) {
-          if (currentSmartMode && currentSmartMode.val != 1) {
-            results.push(await this.updateProperty("smartMode", 1));
-          }
+          results.push(await this.ensureSmartMode(currentSmartMode));
           if (currentAcMode && currentAcMode.val != 2) {
             results.push(await this.updateProperty("acMode", 2));
           }
@@ -130,6 +170,9 @@ class ZenSdkIobDevice extends import_ZenIobDevice.ZenIobDevice {
           }
           if (currentInputLimit && currentInputLimit.val != 0) {
             results.push(await this.updateProperty("inputLimit", 0));
+          }
+          if (this.adapter.config.resetSmartModeInStandby) {
+            this.startSmartModeReset();
           }
         }
         const success = results.every((result) => result === true);

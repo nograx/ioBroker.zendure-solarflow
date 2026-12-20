@@ -28,6 +28,7 @@ __export(jobSchedule_exports, {
 module.exports = __toCommonJS(jobSchedule_exports);
 var import_node_schedule = require("node-schedule");
 var import_adapterAutomation = require("./adapterAutomation/adapterAutomation");
+var import_evccControl = require("./adapterAutomation/evccControl");
 const startRefreshAccessTokenTimerJob = (adapter) => {
   adapter.refreshAccessTokenInterval = adapter.setInterval(
     async () => {
@@ -127,6 +128,7 @@ const startAdapterAutomationJob = (adapter) => {
     await (0, import_adapterAutomation.refreshAutomationStatuses)(adapter);
   })();
   adapter.adapterAutomationMetricsJob = (0, import_node_schedule.scheduleJob)("*/1 * * * *", async () => {
+    await (0, import_evccControl.refreshEvccControl)(adapter);
     await (0, import_adapterAutomation.updateAutomationDeviceMetrics)(adapter);
     await (0, import_adapterAutomation.checkAutomationCurrentLimit)(adapter);
     await (0, import_adapterAutomation.refreshAutomationStatuses)(adapter);

@@ -56,15 +56,33 @@ interface SettingsProps {
   onChange: (attr: string, value: any) => void;
 }
 
+// Settings that contain the id of a state
+type StateAttr =
+  | "automationTriggerStateId"
+  | "automationTriggerImportStateId"
+  | "automationTriggerExportStateId"
+  | "evccBatteryModeStateId"
+  | "evccChargeBlockStateId";
+
 function Settings(props: SettingsProps) {
-  // The automation calculates with the value of the trigger state(s) (smart meter grid power), so only number states are allowed
-  const selectAutomationTriggerState = async (attr: string, id: string): Promise<void> => {
+  const selectState = async (attr: StateAttr, id: string): Promise<void> => {
     try {
       const socket = (props.app as unknown as { socket: any }).socket;
       const obj = await socket.getObject(id);
+      const type = obj?.type === "state" ? obj.common?.type : undefined;
 
-      if (obj?.type !== "state" || obj.common?.type !== "number") {
-        props.app.showError(I18n.t("automationTriggerStateNotNumber", id, obj?.common?.type ?? obj?.type ?? "?"));
+      // The automation calculates with the value of the trigger state(s) (smart meter grid power), so only number states are allowed
+      if (attr.startsWith("automationTrigger") && type !== "number") {
+        props.app.showError(I18n.t("automationTriggerStateNotNumber", id, type ?? obj?.type ?? "?"));
+        return;
+      }
+
+      // 'control.batteryMode' of the evcc adapter is the mode requested from evcc, not its current mode
+      if (
+        attr === "evccBatteryModeStateId" &&
+        (!["string", "number", "mixed"].includes(type) || /^evcc\.\d+\.control\./.test(id))
+      ) {
+        props.app.showError(I18n.t("evccBatteryModeStateInvalid", id));
         return;
       }
 
@@ -74,8 +92,8 @@ function Settings(props: SettingsProps) {
     }
   };
 
-  // Setting the state picker is open for (e.g. 'automationTriggerStateId'), or undefined if it's closed
-  const [statePickerAttr, setStatePickerAttr] = useState<string | undefined>(undefined);
+  // Setting the state picker is currently open for
+  const [statePickerAttr, setStatePickerAttr] = useState<StateAttr | undefined>(undefined);
 
   const zenSdkDeviceIps: string[] = Array.isArray(props.native.zenSdkDeviceIps) ? props.native.zenSdkDeviceIps : [];
 
@@ -173,30 +191,12 @@ function Settings(props: SettingsProps) {
     );
   }
 
-  function renderCheckbox(title: AdminWord, attr: string, disabled?: boolean) {
-    return (
-      <FormControlLabel
-        key={attr}
-        sx={{ ...controlElementSx, pt: 0.625 }}
-        control={
-          <Checkbox
-            checked={props.native[attr]}
-            onChange={() => props.onChange(attr, !props.native[attr])}
-            disabled={disabled}
-            color="primary"
-          />
-        }
-        label={I18n.t(title)}
-      />
-    );
-  }
-
-  function renderTriggerStatePicker(attr: string, title: AdminWord, desc: AdminWord) {
+  function renderStateSelect(attr: StateAttr, title: AdminWord, description: AdminWord) {
     return (
       <Box>
         <FormLabel>{I18n.t(title)}:</FormLabel>
         <Typography variant="body2" sx={{ color: "text.secondary", mb: 0.5 }}>
-          {I18n.t(desc)}
+          {I18n.t(description)}
         </Typography>
         <Box sx={{ display: "flex", alignItems: "center" }}>
           <TextField
@@ -217,6 +217,24 @@ function Settings(props: SettingsProps) {
           )}
         </Box>
       </Box>
+    );
+  }
+
+  function renderCheckbox(title: AdminWord, attr: string, disabled?: boolean) {
+    return (
+      <FormControlLabel
+        key={attr}
+        sx={{ ...controlElementSx, pt: 0.625 }}
+        control={
+          <Checkbox
+            checked={props.native[attr]}
+            onChange={() => props.onChange(attr, !props.native[attr])}
+            disabled={disabled}
+            color="primary"
+          />
+        }
+        label={I18n.t(title)}
+      />
     );
   }
 
@@ -316,6 +334,15 @@ function Settings(props: SettingsProps) {
             )}
 
             <Box>{renderCheckbox("useZenSDK", "useZenSDK", props.native.useMdnsDiscovery || isZenSdkOnly)}</Box>
+
+            {props.native.useZenSDK && (
+              <Box>
+                {renderCheckbox("resetSmartModeInStandby", "resetSmartModeInStandby")}
+                <Typography variant="body2" sx={{ color: "text.secondary", pl: 4 }}>
+                  {I18n.t("resetSmartModeInStandbyDesc")}
+                </Typography>
+              </Box>
+            )}
 
             {isAuthKey && <Box>{renderCheckbox("useAddionalLocalMqtt", "useAddionalLocalMqtt")}</Box>}
 
@@ -514,15 +541,11 @@ function Settings(props: SettingsProps) {
 
             {props.native.enableAutomation &&
               !isSeparateTriggerStates &&
-              renderTriggerStatePicker(
-                "automationTriggerStateId",
-                "automationTriggerState",
-                "automationTriggerStateDesc",
-              )}
+              renderStateSelect("automationTriggerStateId", "automationTriggerState", "automationTriggerStateDesc")}
 
             {props.native.enableAutomation &&
               isSeparateTriggerStates &&
-              renderTriggerStatePicker(
+              renderStateSelect(
                 "automationTriggerImportStateId",
                 "automationTriggerImportState",
                 "automationTriggerImportStateDesc",
@@ -530,11 +553,19 @@ function Settings(props: SettingsProps) {
 
             {props.native.enableAutomation &&
               isSeparateTriggerStates &&
-              renderTriggerStatePicker(
+              renderStateSelect(
                 "automationTriggerExportStateId",
                 "automationTriggerExportState",
                 "automationTriggerExportStateDesc",
               )}
+
+            {props.native.enableAutomation && (
+              <>
+                {renderStateSelect("evccBatteryModeStateId", "evccBatteryModeState", "evccBatteryModeStateDesc")}
+                {props.native.evccBatteryModeStateId &&
+                  renderStateSelect("evccChargeBlockStateId", "evccChargeBlockState", "evccChargeBlockStateDesc")}
+              </>
+            )}
           </Stack>,
         )}
       </form>
@@ -549,10 +580,9 @@ function Settings(props: SettingsProps) {
           types="state"
           onOk={(selected) => {
             const id = Array.isArray(selected) ? selected[0] : selected;
-            const attr = statePickerAttr;
             setStatePickerAttr(undefined);
             if (id) {
-              void selectAutomationTriggerState(attr, id);
+              void selectState(statePickerAttr, id);
             }
           }}
           onClose={() => setStatePickerAttr(undefined)}
