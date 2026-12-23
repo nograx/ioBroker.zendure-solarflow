@@ -41,9 +41,18 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     strategy:
+      # Let the other jobs finish when one of them fails or gets no runner
+      fail-fast: false
       matrix:
         node-version: [22.x, 24.x, 26.x]
         os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS runners are often not available (capacity constraints of GitHub),
+        # so test macOS only with one Node version
+        exclude:
+          - os: macos-latest
+            node-version: 22.x
+          - os: macos-latest
+            node-version: 26.x
 
     steps:
       - uses: ioBroker/testing-action-adapter@v1
