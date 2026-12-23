@@ -71,16 +71,9 @@ type EvccConfigFormat = "ui" | "file";
  * @param format where the configuration is entered in evcc
  * @param baseUrl URL of the REST API adapter, e.g. 'http://192.168.1.10:8093'
  * @param namespace namespace of this adapter instance, e.g. 'zendure-solarflow.0'
- * @param capacityKWh capacity of all batteries, undefined if not known yet
  * @param auth whether the REST API adapter requires authentication
  */
-const buildEvccYaml = (
-  format: EvccConfigFormat,
-  baseUrl: string,
-  namespace: string,
-  capacityKWh: number | undefined,
-  auth: boolean,
-): string => {
+const buildEvccYaml = (format: EvccConfigFormat, baseUrl: string, namespace: string, auth: boolean): string => {
   const state = (id: string): string => `${baseUrl}/v1/state/${namespace}.${id}`;
   const authLines = (indent: string): string[] =>
     auth
@@ -92,17 +85,23 @@ const buildEvccYaml = (
         ]
       : [];
 
+  // An attribute that evcc reads from a state of 'adapterAutomation.info'
+  const read = (attribute: string, id: string, extra: string[] = []): string[] => [
+    attribute,
+    "  source: http",
+    `  uri: ${state(`adapterAutomation.info.${id}`)}/plain`,
+    ...extra,
+    ...authLines("  "),
+  ];
+
   const meter = [
-    `capacity: ${capacityKWh ?? 0} # kWh${capacityKWh == null ? ", please enter the capacity of your batteries" : ""}`,
-    "power: # evcc: positive = discharging, the adapter: positive = charging",
-    "  source: http",
-    `  uri: ${state("adapterAutomation.info.packPower")}/plain`,
-    "  scale: -1",
-    ...authLines("  "),
-    "soc:",
-    "  source: http",
-    `  uri: ${state("adapterAutomation.info.electricLevel")}/plain`,
-    ...authLines("  "),
+    ...read("power: # W, evcc: positive = discharging, the adapter: positive = charging", "packPower", ["  scale: -1"]),
+    ...read("soc: # %", "electricLevel"),
+    ...read("capacity: # kWh, read once when evcc starts", "capacityWh", ["  scale: 0.001"]),
+    ...read("minsoc: # %", "minSoc"),
+    ...read("maxsoc: # %", "maxSoc"),
+    ...read("maxchargepower: # W", "chargeMaxLimit"),
+    ...read("maxdischargepower: # W", "inverseMaxPower"),
     "batterymode:",
     "  source: switch",
     "  switch:",
@@ -140,7 +139,6 @@ const buildEvccYaml = (
  */
 function EvccSetup(props: EvccSetupProps): React.JSX.Element {
   const [restApi, setRestApi] = useState<RestApiInfo | null | undefined>(undefined);
-  const [capacityKWh, setCapacityKWh] = useState<number | undefined>(undefined);
   const [copied, setCopied] = useState(false);
   const [format, setFormat] = useState<EvccConfigFormat>("ui");
 
@@ -152,15 +150,6 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
     let isCancelled = false;
 
     const load = async (): Promise<void> => {
-      try {
-        const capacity = await socket.getState(`${namespace}.adapterAutomation.info.capacityWh`);
-        if (!isCancelled && Number(capacity?.val) > 0) {
-          setCapacityKWh(Math.round(Number(capacity.val) / 10) / 100);
-        }
-      } catch {
-        // not created yet, e.g. the adapter has not run since the update
-      }
-
       try {
         const instances: InstanceObject[] = await socket.getAdapterInstances("rest-api");
         // Prefer an enabled instance
@@ -218,10 +207,10 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
     return () => {
       isCancelled = true;
     };
-  }, [props.app, namespace]);
+  }, [props.app]);
 
   const baseUrl = restApi?.baseUrl ?? `http://${window.location.hostname}:8093`;
-  const yaml = buildEvccYaml(format, baseUrl, namespace, capacityKWh, !!restApi?.auth);
+  const yaml = buildEvccYaml(format, baseUrl, namespace, !!restApi?.auth);
 
   const copyYaml = (): void => {
     // navigator.clipboard is not available in the admin's iframe without https, Utils falls back to execCommand

@@ -53,6 +53,20 @@ const SUMMARY_STATES = {
     role: "value.battery",
     unit: "%"
   },
+  minSoc: {
+    nameDe: "Min. SOC aller Ger\xE4te (nach Kapazit\xE4t gewichtet)",
+    nameEn: "Min. SOC of all devices (weighted by capacity)",
+    type: "number",
+    role: "value.battery",
+    unit: "%"
+  },
+  maxSoc: {
+    nameDe: "Max. SOC aller Ger\xE4te (nach Kapazit\xE4t gewichtet)",
+    nameEn: "Max. SOC of all devices (weighted by capacity)",
+    type: "number",
+    role: "value.battery",
+    unit: "%"
+  },
   capacityWh: {
     nameDe: "Kapazit\xE4t aller Batterien",
     nameEn: "Capacity of all batteries",
@@ -189,7 +203,7 @@ const createDeviceSummaryStates = async (adapter) => {
   }
 };
 const calculateDeviceSummary = async (adapter) => {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
   try {
     const devices = adapter.zenIobDeviceList.filter((device) => !isSmartMeter(device));
     let devicesOnline = 0;
@@ -212,16 +226,16 @@ const calculateDeviceSummary = async (adapter) => {
       outputHomePower += (_c = await readNumber(adapter, `${id}.outputHomePower`)) != null ? _c : 0;
       gridInputPower += (_d = await readNumber(adapter, `${id}.gridInputPower`)) != null ? _d : 0;
       solarInputPower += (_e = await readNumber(adapter, `${id}.solarInputPower`)) != null ? _e : 0;
-      chargeMaxLimit += Math.max(0, (_f = await readNumber(adapter, `${id}.chargeMaxLimit`)) != null ? _f : 0);
-      inverseMaxPower += Math.max(0, (_g = await readNumber(adapter, `${id}.inverseMaxPower`)) != null ? _g : 0);
+      chargeMaxLimit += Math.max(0, (_g = (_f = await readNumber(adapter, `${id}.chargeMaxLimit`)) != null ? _f : device.maxInputLimit) != null ? _g : 0);
+      inverseMaxPower += Math.max(0, (_h = await readNumber(adapter, `${id}.inverseMaxPower`)) != null ? _h : 0);
       const level = await readNumber(adapter, `${id}.electricLevel`);
       if (level != null) {
         const countedWh = await readNumber(adapter, `${id}.calculations.energyWhMax`);
-        const capacityWh2 = (_h = device.nominalCapacityWh) != null ? _h : countedWh != null && countedWh > 0 ? countedWh : void 0;
+        const capacityWh2 = (_i = device.nominalCapacityWh) != null ? _i : countedWh != null && countedWh > 0 ? countedWh : void 0;
         levels.push({
           level: Math.min(100, Math.max(0, level)),
-          minSoc: (_i = await readNumber(adapter, `${id}.minSoc`)) != null ? _i : 0,
-          socSet: (_j = await readNumber(adapter, `${id}.socSet`)) != null ? _j : 100,
+          minSoc: (_j = await readNumber(adapter, `${id}.minSoc`)) != null ? _j : 0,
+          socSet: (_k = await readNumber(adapter, `${id}.socSet`)) != null ? _k : 100,
           capacityWh: capacityWh2
         });
       }
@@ -230,13 +244,17 @@ const calculateDeviceSummary = async (adapter) => {
     const capacityWh = knownCapacities.reduce((sum, x) => sum + x, 0);
     const fallbackWeight = knownCapacities.length > 0 ? capacityWh / knownCapacities.length : 1;
     let weightedLevel = 0;
+    let weightedMinSoc = 0;
+    let weightedMaxSoc = 0;
     let totalWeight = 0;
     let energyWh = 0;
     let dischargeableWh = 0;
     let chargeableWh = 0;
     for (const x of levels) {
-      const weight = (_k = x.capacityWh) != null ? _k : fallbackWeight;
+      const weight = (_l = x.capacityWh) != null ? _l : fallbackWeight;
       weightedLevel += x.level * weight;
+      weightedMinSoc += x.minSoc * weight;
+      weightedMaxSoc += x.socSet * weight;
       totalWeight += weight;
       if (x.capacityWh != null) {
         energyWh += x.level / 100 * x.capacityWh;
@@ -269,6 +287,8 @@ const calculateDeviceSummary = async (adapter) => {
     };
     if (totalWeight > 0) {
       values.electricLevel = Math.round(weightedLevel / totalWeight * 10) / 10;
+      values.minSoc = Math.round(weightedMinSoc / totalWeight * 10) / 10;
+      values.maxSoc = Math.round(weightedMaxSoc / totalWeight * 10) / 10;
     }
     for (const [key, value] of Object.entries(values)) {
       await adapter.setStateChangedAsync(`${SUMMARY_CHANNEL}.${key}`, value, true);

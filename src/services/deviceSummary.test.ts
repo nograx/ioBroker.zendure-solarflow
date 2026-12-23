@@ -18,7 +18,7 @@ describe("deviceSummary => sum of all devices", () => {
     for (const [key, value] of Object.entries(values)) {
       states.set(`${productKey}.${deviceKey}.${key}`, value);
     }
-    devices.push({ productKey, deviceKey, nominalCapacityWh } as unknown as ZenIobDevice);
+    devices.push({ productKey, deviceKey, nominalCapacityWh, maxInputLimit: 1200 } as unknown as ZenIobDevice);
   };
 
   const ignore = (): void => {};
@@ -113,6 +113,17 @@ describe("deviceSummary => sum of all devices", () => {
     expect(summary("electricLevel")).to.equal(55.6); // (100 * 2000 + 50 * 1000 + 0 * 1500) / 4500
     expect(summary("capacityWh")).to.equal(3000);
     expect(summary("energyWh")).to.equal(2500);
+  });
+
+  it("weights min. SOC and max. SOC by capacity and falls back to the maximum input for the charge limit", async () => {
+    addDevice("pk", "big", { electricLevel: 50, minSoc: 10, socSet: 100, chargeMaxLimit: 2400 }, 3000);
+    addDevice("pk", "small", { electricLevel: 50, minSoc: 30, socSet: 80 }, 1000);
+
+    await updateDeviceSummary(adapter);
+
+    expect(summary("minSoc")).to.equal(15); // (10 * 3000 + 30 * 1000) / 4000
+    expect(summary("maxSoc")).to.equal(95); // (100 * 3000 + 80 * 1000) / 4000
+    expect(summary("chargeMaxLimit")).to.equal(3600); // 'small' has no chargeMaxLimit: its maxInputLimit (1200)
   });
 
   it("calculates the remaining times until min. SOC and max. SOC", async () => {

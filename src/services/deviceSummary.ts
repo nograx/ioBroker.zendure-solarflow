@@ -44,6 +44,20 @@ const SUMMARY_STATES: Record<string, ISummaryStateDefinition> = {
     role: "value.battery",
     unit: "%",
   },
+  minSoc: {
+    nameDe: "Min. SOC aller Geräte (nach Kapazität gewichtet)",
+    nameEn: "Min. SOC of all devices (weighted by capacity)",
+    type: "number",
+    role: "value.battery",
+    unit: "%",
+  },
+  maxSoc: {
+    nameDe: "Max. SOC aller Geräte (nach Kapazität gewichtet)",
+    nameEn: "Max. SOC of all devices (weighted by capacity)",
+    type: "number",
+    role: "value.battery",
+    unit: "%",
+  },
   capacityWh: {
     nameDe: "Kapazität aller Batterien",
     nameEn: "Capacity of all batteries",
@@ -233,7 +247,8 @@ const calculateDeviceSummary = async (adapter: ZendureSolarflow): Promise<void> 
       outputHomePower += (await readNumber(adapter, `${id}.outputHomePower`)) ?? 0;
       gridInputPower += (await readNumber(adapter, `${id}.gridInputPower`)) ?? 0;
       solarInputPower += (await readNumber(adapter, `${id}.solarInputPower`)) ?? 0;
-      chargeMaxLimit += Math.max(0, (await readNumber(adapter, `${id}.chargeMaxLimit`)) ?? 0);
+      // Like the automation: devices that don't report it are charged up to their maximum input
+      chargeMaxLimit += Math.max(0, (await readNumber(adapter, `${id}.chargeMaxLimit`)) ?? device.maxInputLimit ?? 0);
       inverseMaxPower += Math.max(0, (await readNumber(adapter, `${id}.inverseMaxPower`)) ?? 0);
 
       const level = await readNumber(adapter, `${id}.electricLevel`);
@@ -256,6 +271,8 @@ const calculateDeviceSummary = async (adapter: ZendureSolarflow): Promise<void> 
     const fallbackWeight = knownCapacities.length > 0 ? capacityWh / knownCapacities.length : 1;
 
     let weightedLevel = 0;
+    let weightedMinSoc = 0;
+    let weightedMaxSoc = 0;
     let totalWeight = 0;
     let energyWh = 0;
     let dischargeableWh = 0;
@@ -263,6 +280,8 @@ const calculateDeviceSummary = async (adapter: ZendureSolarflow): Promise<void> 
     for (const x of levels) {
       const weight = x.capacityWh ?? fallbackWeight;
       weightedLevel += x.level * weight;
+      weightedMinSoc += x.minSoc * weight;
+      weightedMaxSoc += x.socSet * weight;
       totalWeight += weight;
 
       if (x.capacityWh != null) {
@@ -298,6 +317,8 @@ const calculateDeviceSummary = async (adapter: ZendureSolarflow): Promise<void> 
     };
     if (totalWeight > 0) {
       values.electricLevel = Math.round((weightedLevel / totalWeight) * 10) / 10;
+      values.minSoc = Math.round((weightedMinSoc / totalWeight) * 10) / 10;
+      values.maxSoc = Math.round((weightedMaxSoc / totalWeight) * 10) / 10;
     }
 
     for (const [key, value] of Object.entries(values)) {

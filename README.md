@@ -167,6 +167,8 @@ Status codes of `<device>.adapterAutomation.status`. The labels (`common.states`
 | State             | Description                                                                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `electricLevel`   | SOC in %, weighted by the capacity of each device. A device whose battery type is unknown counts with `calculations.energyWhMax`, otherwise like an average device. |
+| `minSoc`          | Min. SOC (`minSoc`) in %, weighted by capacity like `electricLevel`.                                                                                                |
+| `maxSoc`          | Max. SOC (`socSet`) in %, weighted by capacity like `electricLevel`.                                                                                                |
 | `capacityWh`      | Capacity of all batteries in Wh (only devices with known capacity).                                                                                                 |
 | `energyWh`        | Energy in all batteries in Wh (SOC × capacity).                                                                                                                     |
 | `packPower`       | Charge/discharge power of all batteries in W, positive = charging (same as the device state).                                                                       |
@@ -175,7 +177,7 @@ Status codes of `<device>.adapterAutomation.status`. The labels (`common.states`
 | `outputHomePower` | Output power to the home in W.                                                                                                                                      |
 | `gridInputPower`  | Grid input power (charging from the grid) in W.                                                                                                                     |
 | `solarInputPower` | Solar input power in W.                                                                                                                                             |
-| `chargeMaxLimit`  | Highest acceptable charge power (`chargeMaxLimit`) of all devices in W.                                                                                             |
+| `chargeMaxLimit`  | Highest acceptable charge power (`chargeMaxLimit`) of all devices in W. A device that doesn't report it counts with its maximum input, like in the automation.      |
 | `inverseMaxPower` | Maximum output power (`inverseMaxPower`) of all devices in W.                                                                                                       |
 | `remainOutTime`   | Time until all batteries reach their `minSoc` at the current discharge power, empty if not discharging or more than 48 h.                                           |
 | `remainInputTime` | Time until all batteries reach their `socSet` at the current charge power, empty if not charging or more than 48 h.                                                 |
@@ -200,7 +202,7 @@ If [evcc](https://evcc.io) manages your home battery (e.g. with its optimizer, "
 
 evcc can only charge the battery from the grid or lock discharging if it can control the battery. With the [REST API adapter](https://github.com/ioBroker/ioBroker.rest-api) (`rest-api`, default port 8093; as extension of a web instance its port and the path `/rest-api`, e.g. `http://iobroker:8082/rest-api`) all devices appear in evcc as one controllable battery:
 
-- evcc reads the SOC (`adapterAutomation.info.electricLevel`) and the charge/discharge power (`adapterAutomation.info.packPower`) of all devices.
+- evcc reads the SOC (`electricLevel`), the charge/discharge power (`packPower`), the capacity (`capacityWh`, read once when evcc starts), the SOC limits (`minSoc`, `maxSoc`) and the power limits (`chargeMaxLimit`, `inverseMaxPower`) of all devices from `adapterAutomation.info`. The optimizer plans within these values.
 - evcc writes its battery mode (1 = normal, 2 = holddischarge, 3 = charge, 4 = holdcharge) to `adapterAutomation.evccBatteryMode`.
 
 Setup:
@@ -244,7 +246,7 @@ For more details and for information on how to disable error reporting, see the 
 ### **WORK IN PROGRESS**
 
 - Adapter automation: New optional control by evcc - all devices appear in evcc as one controllable battery via the REST API adapter (ready-made evcc.yaml in the adapter settings), and the automation charges from the grid or saves the battery on demand of evcc. The evcc optimizer is integrated this way: its decisions when to charge the battery from the grid or to save it are carried out by the adapter
-- New folder `adapterAutomation.info` with the values of all devices summed up (SOC weighted by capacity, capacity, energy, charge/discharge, home output, grid input and solar power, max. charge and output power, remaining times)
+- New folder `adapterAutomation.info` with the values of all devices summed up (SOC, min. and max. SOC weighted by capacity, capacity, energy, charge/discharge, home output, grid input and solar power, max. charge and output power, remaining times)
 - Adapter automation: If the grid meter sends no values for 5 minutes (new state `gridMeterTimeout`), all devices are set to 0 W until it's back, instead of keeping their last limit. Grid charging continues
 - Adapter automation: `disableDischarge`, `forceAcCharging`, `disableAcCharging`, `feedInSolarOnly` and evcc's battery mode are now also applied while the grid power is within the target range (before, the devices kept their limit until it left that range)
 - zenSDK devices: New setting to turn `smartMode` off after 10 minutes in standby (limit 0 W), off by default. This may reduce the standby consumption; while it's off, written settings are saved in the device's flash memory instead of RAM
