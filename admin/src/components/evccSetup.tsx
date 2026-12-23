@@ -22,18 +22,31 @@ interface EvccSetupProps {
 interface RestApiInfo {
   /** e.g. 'rest-api.0' */
   instance: string;
+  /** The web instance the REST API runs in as extension, e.g. 'web.0' */
+  webInstance?: string;
   baseUrl: string;
   enabled: boolean;
   alive: boolean;
   auth: boolean;
 }
 
-/** The part of the instance object of the REST API adapter that is used here. */
-interface RestApiInstanceObject {
+/** The part of the instance object of the REST API adapter (or the web adapter) that is used here. */
+interface InstanceObject {
   _id: string;
   common?: { enabled?: boolean };
-  native?: { bind?: string; port?: number; secure?: boolean; auth?: boolean };
+  native?: { bind?: string; port?: number; secure?: boolean; auth?: boolean; webInstance?: string };
 }
+
+/**
+ * URL of a web server instance (REST API adapter or web adapter).
+ *
+ * @param native settings of the instance
+ * @param defaultPort port if none is set
+ */
+const getServerUrl = (native: NonNullable<InstanceObject["native"]>, defaultPort: number): string => {
+  const bind = native.bind && native.bind !== "0.0.0.0" && native.bind !== "::" ? native.bind : undefined;
+  return `${native.secure ? "https" : "http"}://${bind ?? window.location.hostname}:${native.port ?? defaultPort}`;
+};
 
 /** Modes the adapter implements, with evcc's number for each (see services/adapterAutomation/evccControl.ts). */
 const EVCC_MODES: [number, string][] = [
@@ -149,7 +162,7 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
       }
 
       try {
-        const instances: RestApiInstanceObject[] = await socket.getAdapterInstances("rest-api");
+        const instances: InstanceObject[] = await socket.getAdapterInstances("rest-api");
         // Prefer an enabled instance
         const obj = instances.find((x) => x.common?.enabled) ?? instances[0];
         if (!obj) {
@@ -160,17 +173,39 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
         }
         const id = obj._id.replace("system.adapter.", "");
         const native = obj.native ?? {};
-        const bind = native.bind && native.bind !== "0.0.0.0" && native.bind !== "::" ? native.bind : undefined;
-        const host = bind ?? window.location.hostname;
-        const alive = await socket.getState(`${obj._id}.alive`);
-        if (!isCancelled) {
-          setRestApi({
+        let info: RestApiInfo;
+
+        if (native.webInstance) {
+          // Runs as extension of a web instance ('web.0', or '*' for all): its own instance is not alive, the API is
+          // served by the web instance under '/rest-api'
+          const webInstances: InstanceObject[] = await socket.getAdapterInstances("web");
+          const web =
+            native.webInstance === "*"
+              ? (webInstances.find((x) => x.common?.enabled) ?? webInstances[0])
+              : webInstances.find((x) => x._id === `system.adapter.${native.webInstance}`);
+          const webAlive = web ? await socket.getState(`${web._id}.alive`) : undefined;
+          info = {
             instance: id,
-            baseUrl: `${native.secure ? "https" : "http"}://${host}:${native.port ?? 8093}`,
+            webInstance: web?._id.replace("system.adapter.", "") ?? native.webInstance,
+            baseUrl: `${getServerUrl(web?.native ?? {}, 8082)}/rest-api`,
+            enabled: !!obj.common?.enabled && !!web?.common?.enabled,
+            alive: !!webAlive?.val,
+            // Authentication is done by the web instance
+            auth: !!web?.native?.auth,
+          };
+        } else {
+          const alive = await socket.getState(`${obj._id}.alive`);
+          info = {
+            instance: id,
+            baseUrl: getServerUrl(native, 8093),
             enabled: !!obj.common?.enabled,
             alive: !!alive?.val,
             auth: !!native.auth,
-          });
+          };
+        }
+
+        if (!isCancelled) {
+          setRestApi(info);
         }
       } catch {
         if (!isCancelled) {
@@ -212,11 +247,15 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
           </Alert>
         ) : restApi.enabled && restApi.alive ? (
           <Alert severity="success" sx={{ mb: 1.5 }}>
-            {I18n.t("evccRestApiFound", restApi.instance, restApi.baseUrl)}
+            {restApi.webInstance
+              ? I18n.t("evccRestApiFoundExtension", restApi.instance, restApi.webInstance, restApi.baseUrl)
+              : I18n.t("evccRestApiFound", restApi.instance, restApi.baseUrl)}
           </Alert>
         ) : (
           <Alert severity="warning" sx={{ mb: 1.5 }}>
-            {I18n.t("evccRestApiNotRunning", restApi.instance)}
+            {restApi.webInstance
+              ? I18n.t("evccRestApiWebNotRunning", restApi.instance, restApi.webInstance)
+              : I18n.t("evccRestApiNotRunning", restApi.instance)}
           </Alert>
         )}
 

@@ -198,7 +198,7 @@ Status codes of `<device>.adapterAutomation.status`. The labels (`common.states`
 
 If [evcc](https://evcc.io) manages your home battery (e.g. with its optimizer, "battery grid charging" or "prevent discharge during fast charging"), the automation can implement evcc's battery mode - no script, no evcc adapter and no MQTT needed. evcc decides _when_ to charge or to save the battery, the adapter controls the devices.
 
-evcc can only charge the battery from the grid or lock discharging if it can control the battery. With the [REST API adapter](https://github.com/ioBroker/ioBroker.rest-api) (`rest-api`, default port 8093) all devices appear in evcc as one controllable battery:
+evcc can only charge the battery from the grid or lock discharging if it can control the battery. With the [REST API adapter](https://github.com/ioBroker/ioBroker.rest-api) (`rest-api`, default port 8093; as extension of a web instance its port and the path `/rest-api`, e.g. `http://iobroker:8082/rest-api`) all devices appear in evcc as one controllable battery:
 
 - evcc reads the SOC (`adapterAutomation.info.electricLevel`) and the charge/discharge power (`adapterAutomation.info.packPower`) of all devices.
 - evcc writes its battery mode (1 = normal, 2 = holddischarge, 3 = charge, 4 = holdcharge) to `adapterAutomation.evccBatteryMode`.

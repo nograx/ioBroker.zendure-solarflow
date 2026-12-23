@@ -91,5 +91,7 @@
   "useEvccControlDesc": "evcc 按需从电网为电池充电或保持电量（包括优化器）。evcc 将其电池模式写入 adapterAutomation.evccBatteryMode，请参阅下方设置。",
   "evccFormatUi": "evcc 设置页面",
   "evccFormatFile": "evcc.yaml",
-  "evccYamlHintUi": "在 evcc 的“设置”中添加电池，选择“用户自定义设备”并粘贴以下内容。然后用 'evcc meter verifybatterymodes' 检查。"
+  "evccYamlHintUi": "在 evcc 的“设置”中添加电池，选择“用户自定义设备”并粘贴以下内容。然后用 'evcc meter verifybatterymodes' 检查。",
+  "evccRestApiFoundExtension": "REST API 适配器 %s 作为 %s 的扩展运行：%s",
+  "evccRestApiWebNotRunning": "REST API 适配器 %s 作为 %s 的扩展运行，但该实例未运行或已禁用。请启动它。"
 }

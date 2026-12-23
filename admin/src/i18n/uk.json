@@ -91,5 +91,7 @@
   "useEvccControlDesc": "evcc за потреби заряджає батареї від мережі або утримує їхній заряд (включно з оптимізатором). evcc записує свій режим батареї в adapterAutomation.evccBatteryMode, див. налаштування нижче.",
   "evccFormatUi": "Сторінка налаштувань evcc",
   "evccFormatFile": "evcc.yaml",
-  "evccYamlHintUi": "У evcc у розділі «Налаштування» додайте батарею, виберіть «Пристрій користувача» і вставте це. Потім перевірте командою 'evcc meter verifybatterymodes'."
+  "evccYamlHintUi": "У evcc у розділі «Налаштування» додайте батарею, виберіть «Пристрій користувача» і вставте це. Потім перевірте командою 'evcc meter verifybatterymodes'.",
+  "evccRestApiFoundExtension": "Адаптер REST API %s працює як розширення %s: %s",
+  "evccRestApiWebNotRunning": "Адаптер REST API %s працює як розширення %s, але цей екземпляр не працює або вимкнений. Запустіть його."
 }

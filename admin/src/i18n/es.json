@@ -91,5 +91,7 @@
   "useEvccControlDesc": "evcc carga las baterías desde la red o las reserva cuando es necesario (incl. optimizador). evcc escribe su modo de batería en adapterAutomation.evccBatteryMode, vea la configuración abajo.",
   "evccFormatUi": "Página de ajustes de evcc",
   "evccFormatFile": "evcc.yaml",
-  "evccYamlHintUi": "En evcc, en Ajustes, añada una batería, elija 'Dispositivo definido por el usuario' y pegue esto. Después compruébelo con 'evcc meter verifybatterymodes'."
+  "evccYamlHintUi": "En evcc, en Ajustes, añada una batería, elija 'Dispositivo definido por el usuario' y pegue esto. Después compruébelo con 'evcc meter verifybatterymodes'.",
+  "evccRestApiFoundExtension": "El adaptador REST API %s funciona como extensión de %s: %s",
+  "evccRestApiWebNotRunning": "El adaptador REST API %s funciona como extensión de %s, pero esa instancia no está en ejecución o está desactivada. Iníciela."
 }

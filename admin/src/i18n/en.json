@@ -91,5 +91,7 @@
   "useEvccControlDesc": "evcc charges the batteries from the grid or saves them on demand (incl. optimizer). evcc writes its battery mode to adapterAutomation.evccBatteryMode, see the setup below.",
   "evccFormatUi": "evcc settings page",
   "evccFormatFile": "evcc.yaml",
-  "evccYamlHintUi": "In evcc under Settings, add a battery, choose 'User-defined device' and paste this. Then check it with 'evcc meter verifybatterymodes'."
+  "evccYamlHintUi": "In evcc under Settings, add a battery, choose 'User-defined device' and paste this. Then check it with 'evcc meter verifybatterymodes'.",
+  "evccRestApiFoundExtension": "REST API adapter %s runs as extension of %s: %s",
+  "evccRestApiWebNotRunning": "REST API adapter %s runs as extension of %s, but that is not running or disabled. Please start it."
 }

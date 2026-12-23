@@ -91,5 +91,7 @@
   "useEvccControlDesc": "evcc lädt die Batterien bei Bedarf aus dem Netz oder hält sie zurück (inkl. Optimizer). evcc schreibt seinen Batteriemodus in adapterAutomation.evccBatteryMode, siehe Einrichtung unten.",
   "evccFormatUi": "evcc-Oberfläche",
   "evccFormatFile": "evcc.yaml",
-  "evccYamlHintUi": "In evcc unter Einstellungen eine Batterie hinzufügen, 'Benutzerdefiniertes Gerät' wählen und dies einfügen. Danach mit 'evcc meter verifybatterymodes' prüfen."
+  "evccYamlHintUi": "In evcc unter Einstellungen eine Batterie hinzufügen, 'Benutzerdefiniertes Gerät' wählen und dies einfügen. Danach mit 'evcc meter verifybatterymodes' prüfen.",
+  "evccRestApiFoundExtension": "REST-API-Adapter %s läuft als Erweiterung von %s: %s",
+  "evccRestApiWebNotRunning": "REST-API-Adapter %s läuft als Erweiterung von %s, diese Instanz läuft aber nicht oder ist deaktiviert. Bitte starten."
 }
