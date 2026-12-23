@@ -18,10 +18,14 @@ var __copyProps = (to, from, except, desc) => {
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var sentryHelper_exports = {};
 __export(sentryHelper_exports, {
+  STATISTICS_INTERVAL_MS: () => STATISTICS_INTERVAL_MS,
+  STATISTICS_STATE: () => STATISTICS_STATE,
   reportErrorToSentry: () => reportErrorToSentry,
   reportUsageStatistics: () => reportUsageStatistics
 });
 module.exports = __toCommonJS(sentryHelper_exports);
+const STATISTICS_INTERVAL_MS = 7 * 24 * 60 * 60 * 1e3;
+const STATISTICS_STATE = "info.lastStatisticsReport";
 const getSentry = (adapter) => {
   var _a, _b;
   if (!((_a = adapter.supportsFeature) == null ? void 0 : _a.call(adapter, "PLUGINS"))) {
@@ -46,21 +50,47 @@ const reportAutomationStatistics = async (adapter, sentry) => {
     }
   }
   const status = !adapter.config.enableAutomation ? "disabled" : globalEnabled ? "active" : "inactive";
+  let evccStatus = "disabled";
+  if (adapter.config.enableAutomation && adapter.config.useEvccControl) {
+    const evccEnabled = await adapter.getStateAsync("adapterAutomation.evccControlEnabled");
+    evccStatus = (evccEnabled == null ? void 0 : evccEnabled.val) === false ? "paused" : "active";
+  }
   sentry.withScope((scope) => {
     scope.setLevel("info");
     scope.setTag("automationStatus", status);
     scope.setTag("automationEnabledDevices", String(enabledDeviceCount));
     scope.setTag("deviceCount", String(adapter.zenIobDeviceList.length));
+    scope.setTag("evccControl", evccStatus);
     scope.setTag("connectionMode", adapter.config.connectionMode);
     scope.setFingerprint(["automation-statistics", status]);
     sentry.captureMessage(`Automation statistics: ${status}`);
   });
 };
-const reportUsageStatistics = async (adapter) => {
+const reportUsageStatistics = async (adapter, now = Date.now()) => {
+  var _a;
   const sentry = getSentry(adapter);
   if (!sentry) {
     return;
   }
+  const lastReport = Number((_a = await adapter.getStateAsync(STATISTICS_STATE)) == null ? void 0 : _a.val);
+  if (lastReport > 0 && lastReport <= now && now - lastReport < STATISTICS_INTERVAL_MS) {
+    return;
+  }
+  await adapter.extendObject(STATISTICS_STATE, {
+    type: "state",
+    common: {
+      name: {
+        de: "Zeitpunkt der letzten Nutzungsstatistik an Sentry",
+        en: "Time of the last usage statistics sent to Sentry"
+      },
+      type: "number",
+      role: "date",
+      read: true,
+      write: false
+    },
+    native: {}
+  });
+  await adapter.setState(STATISTICS_STATE, now, true);
   const reported = /* @__PURE__ */ new Set();
   adapter.zenIobDeviceList.forEach((device) => {
     const deviceClass = device.constructor.name;
@@ -82,6 +112,8 @@ const reportUsageStatistics = async (adapter) => {
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  STATISTICS_INTERVAL_MS,
+  STATISTICS_STATE,
   reportErrorToSentry,
   reportUsageStatistics
 });

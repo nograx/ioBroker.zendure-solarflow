@@ -520,7 +520,7 @@ class ZendureSolarflow extends utils.Adapter {
     this.deviceStatisticsTimeout = this.setTimeout(
       () => {
         void (0, import_sentryHelper.reportUsageStatistics)(this);
-        this.deviceStatisticsInterval = this.setInterval(() => void (0, import_sentryHelper.reportUsageStatistics)(this), 24 * 60 * 60 * 1e3);
+        this.deviceStatisticsInterval = this.setInterval(() => void (0, import_sentryHelper.reportUsageStatistics)(this), 6 * 60 * 60 * 1e3);
       },
       5 * 60 * 1e3
     );

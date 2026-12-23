@@ -621,11 +621,12 @@ export class ZendureSolarflow extends utils.Adapter {
       startAdapterAutomationJob(this);
     }
 
-    // Report used device classes to Sentry. First report is delayed, as mDNS discovered devices are created asynchronously.
+    // Report used device classes to Sentry (at most once a week). First check is delayed, as mDNS discovered devices
+    // are created asynchronously. Checked every 6 hours, as the adapter may run for longer than a week.
     this.deviceStatisticsTimeout = this.setTimeout(
       () => {
         void reportUsageStatistics(this);
-        this.deviceStatisticsInterval = this.setInterval(() => void reportUsageStatistics(this), 24 * 60 * 60 * 1000);
+        this.deviceStatisticsInterval = this.setInterval(() => void reportUsageStatistics(this), 6 * 60 * 60 * 1000);
       },
       5 * 60 * 1000,
     );
