@@ -5,7 +5,7 @@ import type { ZenIobDevice } from "../../models/deviceModels/ZenIobDevice";
 import { runZeroFeedInAutomation, updateAutomationDeviceMetrics } from "./adapterAutomation";
 import { refreshEvccControl } from "./evccControl";
 
-const MODE = "own.evccMode";
+const MODE = "adapterAutomation.evccBatteryMode";
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 describe("adapterAutomation => control by evcc", () => {
@@ -54,7 +54,7 @@ describe("adapterAutomation => control by evcc", () => {
   const ignore = (): void => {};
   const adapter = {
     namespace: "zendure-solarflow.0",
-    config: { enableAutomation: true, evccBatteryModeStateId: MODE },
+    config: { enableAutomation: true, useEvccControl: true },
     log: { debug: ignore, info: ignore, warn: ignore, error: (message: string) => errors.push(message) },
     zenIobDeviceList: devices,
     getStateAsync: getState,

@@ -15,9 +15,6 @@
   "automationTriggerExportState": "Stato immissione in rete",
   "automationTriggerExportStateDesc": "Seleziona lo stato del tuo contatore intelligente con la potenza attualmente immessa in rete (numero, W o kW, 0 o positivo).",
   "automationTriggerStateNotNumber": "Lo stato '%s' non può essere usato come stato di attivazione: sono consentiti solo stati numerici (ad es. la potenza di rete di un contatore intelligente), ma il suo tipo è '%s'.",
-  "evccBatteryModeState": "Modalità batteria di evcc (opzionale)",
-  "evccBatteryModeStateDesc": "Selezionare la modalità batteria attuale di evcc affinché evcc controlli la carica e la scarica: 'evcc.0.status.batteryMode' dell'adattatore evcc, 'mqtt.0.evcc.site.batteryMode' via MQTT o un proprio stato con la modalità. Lasciare vuoto per disattivare il controllo tramite evcc.",
-  "evccBatteryModeStateInvalid": "Lo stato '%s' non può essere utilizzato: selezionare la modalità batteria attuale di evcc (testo o numero), ad es. 'evcc.0.status.batteryMode' o 'mqtt.0.evcc.site.batteryMode'.",
   "evccChargeBlockState": "Blocco della carica dalla rete tramite evcc (opzionale)",
   "evccChargeBlockStateDesc": "Finché questo stato è attivo (ad es. limitazione di potenza da parte del gestore di rete), le batterie non vengono caricate dalla rete su richiesta di evcc.",
   "buzzerSwitch": "Uscita audio su HUB",
@@ -80,5 +77,16 @@
   "zenSdkDeviceIpsDesc": "Inserisci gli indirizzi IP dei tuoi dispositivi zenSDK se non possono essere trovati tramite mDNS (ad es. dispositivi in un altro segmento di rete / VLAN). Il dispositivo viene identificato dal suo numero di serie: un dispositivo già noto dal cloud Zendure mantiene i suoi stati e viene controllato localmente tramite zenSDK, un dispositivo sconosciuto viene creato con il suo numero di serie come chiave.",
   "addZenSdkDeviceIp": "Aggiungi indirizzo IP",
   "removeZenSdkDeviceIp": "Rimuovi indirizzo IP",
-  "zenSdkDeviceIpInvalid": "Indirizzo IP o nome host non valido"
+  "zenSdkDeviceIpInvalid": "Indirizzo IP o nome host non valido",
+  "evccSetupTitle": "Configurare evcc: valori e controllo della batteria tramite REST API",
+  "evccSetupDesc": "evcc legge il SOC e la potenza di carica/scarica di tutti i dispositivi (cartella adapterAutomation.info) tramite l'adattatore REST API e scrive la sua modalità batteria in adapterAutomation.evccBatteryMode. Non servono l'adattatore evcc né MQTT.",
+  "evccRestApiMissing": "L'adattatore REST API (rest-api) non è installato. Installalo e avvialo nell'admin di ioBroker, in Adattatori.",
+  "evccRestApiFound": "L'adattatore REST API %s è in esecuzione: %s",
+  "evccRestApiNotRunning": "L'adattatore REST API %s è installato ma non in esecuzione. Avvialo.",
+  "evccRestApiAuth": "Nell'adattatore REST API l'autenticazione è attiva: inserisci un utente ioBroker e la password nei blocchi auth.",
+  "evccYamlHint": "Aggiungi questo al tuo evcc.yaml (se esiste già un blocco 'site: meters:', aggiungi lì solo la riga 'battery: zendure'). Poi verifica con 'evcc meter verifybatterymodes'.",
+  "evccYamlCopy": "Copia",
+  "evccYamlCopied": "Copiato",
+  "useEvccControl": "Controllo tramite evcc",
+  "useEvccControlDesc": "evcc carica le batterie dalla rete o le preserva quando serve (incl. ottimizzatore). evcc scrive la sua modalità batteria in adapterAutomation.evccBatteryMode, vedi la configurazione sotto."
 }

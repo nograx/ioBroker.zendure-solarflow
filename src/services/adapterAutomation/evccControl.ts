@@ -2,15 +2,17 @@ import type { ZendureSolarflow } from "../../main";
 
 const LOG = "[evccControl]";
 
-// Without a sign of life from evcc for this long, its last battery mode isn't trusted anymore and the automation
-// runs as usual ('normal'), so the batteries don't stay locked or keep charging from the grid.
-export const EVCC_TIMEOUT_MS = 15 * 60 * 1000;
+/**
+ * State that evcc writes its battery mode to, as 'batterymode' of its custom battery meter (via the REST API adapter
+ * or MQTT, see the evcc setup in the adapter settings).
+ */
+export const EVCC_BATTERY_MODE_STATE = "adapterAutomation.evccBatteryMode";
 
 /** Battery modes of evcc that the automation implements. */
 export type EvccBatteryMode = "normal" | "holddischarge" | "charge" | "holdcharge";
 
 /** Value of 'adapterAutomation.evccStatus'. */
-export type EvccStatus = EvccBatteryMode | "chargeBlocked" | "paused" | "unavailable";
+export type EvccStatus = EvccBatteryMode | "chargeBlocked" | "paused";
 
 /** What evcc currently demands, applied on top of the switches of each device (which are never written). */
 export interface IEvccOverride {
@@ -22,14 +24,7 @@ export interface IEvccOverride {
   disableAcCharging: boolean;
 }
 
-/** Tells how to detect that evcc isn't running anymore. */
-export type EvccHeartbeat =
-  // The state is written continuously while evcc is running
-  | { type: "timestamp"; stateId: string }
-  // The states are true while evcc is connected
-  | { type: "connection"; stateIds: string[] };
-
-// evcc's numeric BatteryMode enum (api/batterymode.go), used by scripts that get the mode from evcc as number.
+// evcc's numeric BatteryMode enum (api/batterymode.go), which evcc writes via the REST API adapter.
 const EVCC_MODE_NUMBERS = ["unknown", "normal", "holddischarge", "charge", "holdcharge", "discharge"];
 
 const SUPPORTED_MODES: readonly string[] = ["normal", "holddischarge", "charge", "holdcharge"];
@@ -42,7 +37,6 @@ const OVERRIDES: Record<EvccStatus, IEvccOverride> = {
   // evcc wants to charge, but grid charging is blocked: still save the battery
   chargeBlocked: { forceAcCharging: false, disableDischarge: true, disableAcCharging: false },
   paused: { forceAcCharging: false, disableDischarge: false, disableAcCharging: false },
-  unavailable: { forceAcCharging: false, disableDischarge: false, disableAcCharging: false },
 };
 
 /**
@@ -67,39 +61,6 @@ export const parseEvccBatteryMode = (value: ioBroker.StateValue | undefined): Ev
   return SUPPORTED_MODES.includes(mode) ? (mode as EvccBatteryMode) : undefined;
 };
 
-/**
- * Derives from the id of the battery mode state how to detect that evcc isn't running anymore.
- *
- * @param stateId id of the battery mode state
- * @returns the heartbeat, or undefined for own states, which can't be monitored
- */
-export const getEvccHeartbeat = (stateId: string): EvccHeartbeat | undefined => {
-  // evcc adapter: 'evcc.0.status.batteryMode'
-  const adapterInstance = /^(evcc\.\d+)\./.exec(stateId)?.[1];
-  if (adapterInstance) {
-    return {
-      type: "connection",
-      stateIds: [`${adapterInstance}.info.connection`, `system.adapter.${adapterInstance}.alive`],
-    };
-  }
-
-  // MQTT: '<topic>/site/batteryMode'. evcc publishes '<topic>/updated' continuously, but the mode only on a change.
-  const mqttRoot = /^(.+)\.site\.batteryMode$/.exec(stateId)?.[1];
-  if (mqttRoot) {
-    return { type: "timestamp", stateId: `${mqttRoot}.updated` };
-  }
-
-  return undefined;
-};
-
-/**
- * Whether the state can't be the current battery mode: 'control.batteryMode' of the evcc adapter is the mode
- * requested from evcc by ioBroker, not the mode evcc currently demands.
- *
- * @param stateId id of the battery mode state
- */
-export const isEvccModeRequestState = (stateId: string): boolean => /^evcc\.\d+\.control\./.test(stateId);
-
 const isOn = (value: unknown): boolean =>
   value === true || (typeof value === "number" && value !== 0) || ["true", "1", "on"].includes(String(value));
 
@@ -113,44 +74,17 @@ let refreshCounter = 0;
  * @param adapter the adapter instance
  */
 export const isEvccControlConfigured = (adapter: ZendureSolarflow): boolean =>
-  !!adapter.config.enableAutomation &&
-  !!adapter.config.evccBatteryModeStateId &&
-  !isEvccModeRequestState(adapter.config.evccBatteryModeStateId);
+  !!adapter.config.enableAutomation && !!adapter.config.useEvccControl;
 
 /** Returns what evcc currently demands from the automation. */
 export const getEvccOverride = (): IEvccOverride => OVERRIDES[status];
-
-const isEvccAvailable = async (adapter: ZendureSolarflow, now: number): Promise<boolean> => {
-  const heartbeat = getEvccHeartbeat(adapter.config.evccBatteryModeStateId);
-
-  if (heartbeat?.type === "timestamp") {
-    const state = await adapter.getForeignStateAsync(heartbeat.stateId);
-    return state?.ts != null && now - state.ts <= EVCC_TIMEOUT_MS;
-  }
-
-  if (heartbeat?.type === "connection") {
-    for (const stateId of heartbeat.stateIds) {
-      const state = await adapter.getForeignStateAsync(stateId);
-      // A short interruption (e.g. an update of evcc) is tolerated
-      if (state && state.val !== true && now - state.lc > EVCC_TIMEOUT_MS) {
-        return false;
-      }
-    }
-  }
-
-  return true;
-};
 
 const determineStatus = async (adapter: ZendureSolarflow): Promise<EvccStatus> => {
   if ((await adapter.getStateAsync("adapterAutomation.evccControlEnabled"))?.val === false) {
     return "paused";
   }
 
-  if (!(await isEvccAvailable(adapter, Date.now()))) {
-    return "unavailable";
-  }
-
-  const value = (await adapter.getForeignStateAsync(adapter.config.evccBatteryModeStateId))?.val;
+  const value = (await adapter.getStateAsync(EVCC_BATTERY_MODE_STATE))?.val;
   const mode = parseEvccBatteryMode(value);
 
   if (!mode) {
@@ -174,7 +108,7 @@ const determineStatus = async (adapter: ZendureSolarflow): Promise<EvccStatus> =
 
 /**
  * Reads the battery mode of evcc and the related states. The next control cycle applies the result. Called on
- * every change of these states, and every minute to check the heartbeat of evcc.
+ * every change of these states, and every minute.
  *
  * @param adapter the adapter instance
  */
@@ -193,12 +127,7 @@ export const refreshEvccControl = async (adapter: ZendureSolarflow): Promise<voi
   }
 
   if (newStatus !== status) {
-    const message = `${LOG} Status changed: ${status} -> ${newStatus}`;
-    if (newStatus === "unavailable") {
-      adapter.log.warn(`${message} (no sign of life from evcc for more than ${EVCC_TIMEOUT_MS / 60000} minutes)`);
-    } else {
-      adapter.log.info(message);
-    }
+    adapter.log.info(`${LOG} Status changed: ${status} -> ${newStatus}`);
     status = newStatus;
   }
 
@@ -211,18 +140,26 @@ export const refreshEvccControl = async (adapter: ZendureSolarflow): Promise<voi
  * @param adapter the adapter instance
  */
 export const startEvccControl = async (adapter: ZendureSolarflow): Promise<void> => {
-  const { evccBatteryModeStateId, evccChargeBlockStateId } = adapter.config;
-
-  if (!evccBatteryModeStateId) {
+  if (!isEvccControlConfigured(adapter)) {
     return;
   }
 
-  if (isEvccModeRequestState(evccBatteryModeStateId)) {
-    adapter.log.error(
-      `${LOG} '${evccBatteryModeStateId}' is the mode requested from evcc, not its current battery mode - control by evcc is off! Please select 'status.batteryMode' of the evcc adapter instead.`,
-    );
-    return;
-  }
+  await adapter.extendObject(EVCC_BATTERY_MODE_STATE, {
+    type: "state",
+    common: {
+      name: {
+        de: "Batteriemodus von evcc (von evcc geschrieben)",
+        en: "Battery mode of evcc (written by evcc)",
+      },
+      type: "number",
+      desc: "evccBatteryMode",
+      role: "level.mode",
+      read: true,
+      write: true,
+      states: { 1: "normal", 2: "holddischarge", 3: "charge", 4: "holdcharge" },
+    },
+    native: {},
+  });
 
   await adapter.extendObject("adapterAutomation.evccControlEnabled", {
     type: "state",
@@ -260,7 +197,6 @@ export const startEvccControl = async (adapter: ZendureSolarflow): Promise<void>
         holdcharge: "holdcharge",
         chargeBlocked: "chargeBlocked",
         paused: "paused",
-        unavailable: "unavailable",
       },
     },
     native: {},
@@ -270,16 +206,14 @@ export const startEvccControl = async (adapter: ZendureSolarflow): Promise<void>
     await adapter.setState("adapterAutomation.evccControlEnabled", true, true);
   }
 
-  for (const stateId of [evccBatteryModeStateId, evccChargeBlockStateId]) {
-    if (!stateId) {
-      continue;
+  const { evccChargeBlockStateId } = adapter.config;
+  if (evccChargeBlockStateId) {
+    if ((await adapter.getForeignObjectAsync(evccChargeBlockStateId))?.type !== "state") {
+      adapter.log.error(`${LOG} State '${evccChargeBlockStateId}' does not exist! Please check the adapter settings.`);
     }
-    if ((await adapter.getForeignObjectAsync(stateId))?.type !== "state") {
-      adapter.log.error(`${LOG} State '${stateId}' does not exist! Please check the adapter settings.`);
-    }
-    // Also subscribed if it doesn't exist yet, e.g. because evcc hasn't published it so far
-    adapter.subscribeForeignStates(stateId);
+    adapter.subscribeForeignStates(evccChargeBlockStateId);
   }
+  adapter.subscribeStates(EVCC_BATTERY_MODE_STATE);
   adapter.subscribeStates("adapterAutomation.evccControlEnabled");
 
   await refreshEvccControl(adapter);
@@ -293,6 +227,6 @@ export const startEvccControl = async (adapter: ZendureSolarflow): Promise<void>
  */
 export const isEvccControlState = (adapter: ZendureSolarflow, id: string): boolean =>
   isEvccControlConfigured(adapter) &&
-  (id === adapter.config.evccBatteryModeStateId ||
-    id === adapter.config.evccChargeBlockStateId ||
+  (id === `${adapter.namespace}.${EVCC_BATTERY_MODE_STATE}` ||
+    (!!adapter.config.evccChargeBlockStateId && id === adapter.config.evccChargeBlockStateId) ||
     id === `${adapter.namespace}.adapterAutomation.evccControlEnabled`);

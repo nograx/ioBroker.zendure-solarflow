@@ -21,6 +21,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import Button from "@mui/material/Button";
 import SearchIcon from "@mui/icons-material/Search";
+import EvccSetup from "./evccSetup";
 import type { GenericApp } from "@iobroker/adapter-react-v5";
 import { I18n, SelectID } from "@iobroker/adapter-react-v5";
 
@@ -63,7 +64,6 @@ type StateAttr =
   | "automationTriggerStateId"
   | "automationTriggerImportStateId"
   | "automationTriggerExportStateId"
-  | "evccBatteryModeStateId"
   | "evccChargeBlockStateId";
 
 function Settings(props: SettingsProps) {
@@ -78,15 +78,6 @@ function Settings(props: SettingsProps) {
       // The automation calculates with the value of the trigger state(s) (smart meter grid power), so only number states are allowed
       if (attr.startsWith("automationTrigger") && type !== "number") {
         props.app.showError(I18n.t("automationTriggerStateNotNumber", id, type ?? obj?.type ?? "?"));
-        return;
-      }
-
-      // 'control.batteryMode' of the evcc adapter is the mode requested from evcc, not its current mode
-      if (
-        attr === "evccBatteryModeStateId" &&
-        (!["string", "number", "mixed"].includes(type) || /^evcc\.\d+\.control\./.test(id))
-      ) {
-        props.app.showError(I18n.t("evccBatteryModeStateInvalid", id));
         return;
       }
 
@@ -565,10 +556,18 @@ function Settings(props: SettingsProps) {
                   )}
 
                 {props.native.enableAutomation && (
+                  <Box>
+                    {renderCheckbox("useEvccControl", "useEvccControl")}
+                    <Typography variant="body2" sx={{ color: "text.secondary", pl: 4 }}>
+                      {I18n.t("useEvccControlDesc")}
+                    </Typography>
+                  </Box>
+                )}
+
+                {props.native.enableAutomation && props.native.useEvccControl && (
                   <>
-                    {renderStateSelect("evccBatteryModeStateId", "evccBatteryModeState", "evccBatteryModeStateDesc")}
-                    {props.native.evccBatteryModeStateId &&
-                      renderStateSelect("evccChargeBlockStateId", "evccChargeBlockState", "evccChargeBlockStateDesc")}
+                    <EvccSetup app={props.app} />
+                    {renderStateSelect("evccChargeBlockStateId", "evccChargeBlockState", "evccChargeBlockStateDesc")}
                   </>
                 )}
               </Stack>,

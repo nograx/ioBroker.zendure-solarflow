@@ -119,8 +119,8 @@ Global (`zendure-solarflow.X.adapterAutomation.*`):
 | `gridMeterTimeout`                | `5`     | Time in minutes without any value of the grid meter after which all devices are set to 0 W (see "Grid meter outage" below). `0` disables this.                                                         |
 | `ignoreSuggestedInverseMaxPower`  | `false` | If `true`, the device's `inverseMaxPower` is used as maximum output instead of the suggested value (see below).                                                                                        |
 | `suggestedInverseMaxPowerPerPack` | `false` | If `true`, the fixed power tiers of the suggested maximum output (60-500 W) apply per battery pack and are multiplied by the device's `packNum`.                                                       |
-| `evccControlEnabled`              | `true`  | Only if an evcc battery mode state is selected: `false` pauses the control by evcc, e.g. to use your own charging schedule.                                                                            |
-| `evccStatus`                      |         | Read-only. Applied mode of evcc (see [Control by evcc](#control-by-evcc)), or `chargeBlocked` (grid charging blocked), `paused` or `unavailable`.                                                      |
+| `evccControlEnabled`              | `true`  | Only with **Control by evcc**: `false` pauses the control by evcc, e.g. to use your own charging schedule.                                                                                             |
+| `evccStatus`                      |         | Read-only. Applied mode of evcc (see [Control by evcc](#control-by-evcc)), or `chargeBlocked` (grid charging blocked) or `paused`.                                                                     |
 | `deviceOrder`                     |         | Read-only. Current device order, the first device is the lead device.                                                                                                                                  |
 
 Per device (`<productKey>.<deviceKey>.adapterAutomation.*`):
@@ -196,13 +196,21 @@ Status codes of `<device>.adapterAutomation.status`. The labels (`common.states`
 
 ### Control by evcc
 
-If [evcc](https://evcc.io) manages your home battery (e.g. with its optimizer, "battery grid charging" or "prevent discharge during fast charging"), the automation can implement evcc's battery mode - no script needed. evcc decides _when_ to charge or to save the battery, the adapter controls the devices.
+If [evcc](https://evcc.io) manages your home battery (e.g. with its optimizer, "battery grid charging" or "prevent discharge during fast charging"), the automation can implement evcc's battery mode - no script, no evcc adapter and no MQTT needed. evcc decides _when_ to charge or to save the battery, the adapter controls the devices.
 
-1. In the adapter settings, tab **Automation & Calculations**, select the **evcc battery mode** state. Any of these works:
-   - [evcc adapter](https://github.com/newan/ioBroker.evcc): `evcc.X.status.batteryMode` (not `control.batteryMode`, which is a request to evcc)
-   - MQTT (evcc publishes to an ioBroker MQTT adapter): `mqtt.X.evcc.site.batteryMode`
-   - your own state with evcc's mode as text or number
-2. Optional: select a state that blocks grid charging by evcc while it is on, e.g. a contact for the power limitation by the grid operator (§14a EnWG in Germany).
+evcc can only charge the battery from the grid or lock discharging if it can control the battery. With the [REST API adapter](https://github.com/ioBroker/ioBroker.rest-api) (`rest-api`, default port 8093) all devices appear in evcc as one controllable battery:
+
+- evcc reads the SOC (`adapterAutomation.info.electricLevel`) and the charge/discharge power (`adapterAutomation.info.packPower`) of all devices.
+- evcc writes its battery mode (1 = normal, 2 = holddischarge, 3 = charge, 4 = holdcharge) to `adapterAutomation.evccBatteryMode`.
+
+Setup:
+
+1. Install and start the REST API adapter.
+2. In the adapter settings, tab **Automation & Calculations**, turn on **Control by evcc**.
+3. Open **Set up evcc**: it shows whether the REST API adapter is installed and running, and a ready-made `evcc.yaml` with the address of your ioBroker, the capacity of your batteries and `scale: -1` for the power (evcc: positive = discharging, adapter: positive = charging). Add it to your `evcc.yaml` and check it with `evcc meter verifybatterymodes`.
+4. Optional: select a state that blocks grid charging by evcc while it is on, e.g. a contact for the power limitation by the grid operator (§14a EnWG in Germany).
+
+evcc can also write the mode via MQTT instead of the REST API (`batterymode` with `source: mqtt`), if your MQTT adapter writes it to `adapterAutomation.evccBatteryMode`.
 
 | evcc mode (number)                    | Effect on all devices with `automationEnabled`                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -214,7 +222,7 @@ If [evcc](https://evcc.io) manages your home battery (e.g. with its optimizer, "
 
 evcc's demand is applied on top of the switches of each device, the switches themselves are not changed. They have priority: `disableAcCharging` excludes an AC-only device from grid charging by evcc.
 
-If there is no sign of life from evcc for 15 minutes (MQTT: `mqtt.X.evcc.updated`, evcc adapter: its connection), the automation returns to `normal` until evcc is back. This can't be detected for your own states.
+⚠️ evcc only writes the mode when it changes, so the adapter can't detect if evcc stops running. The last mode stays active until evcc writes a new one. To stop it by hand, set `evccControlEnabled` to `false`.
 
 ## Notes
 
@@ -235,8 +243,8 @@ For more details and for information on how to disable error reporting, see the 
 
 ### **WORK IN PROGRESS**
 
+- Adapter automation: New optional control by evcc - all devices appear in evcc as one controllable battery via the REST API adapter (ready-made evcc.yaml in the adapter settings), and the automation charges from the grid or saves the battery on demand of evcc. The evcc optimizer is integrated this way: its decisions when to charge the battery from the grid or to save it are carried out by the adapter
 - New folder `adapterAutomation.info` with the values of all devices summed up (SOC weighted by capacity, capacity, energy, charge/discharge, home output, grid input and solar power, max. charge and output power, remaining times)
-- Adapter automation: New optional control by evcc - select the battery mode state of evcc (evcc adapter, MQTT or own state) in the adapter settings, and the automation charges from the grid or saves the battery on demand of evcc
 - Adapter automation: If the grid meter sends no values for 5 minutes (new state `gridMeterTimeout`), all devices are set to 0 W until it's back, instead of keeping their last limit. Grid charging continues
 - Adapter automation: `disableDischarge`, `forceAcCharging`, `disableAcCharging`, `feedInSolarOnly` and evcc's battery mode are now also applied while the grid power is within the target range (before, the devices kept their limit until it left that range)
 - zenSDK devices: New setting to turn `smartMode` off after 10 minutes in standby (limit 0 W), off by default. This may reduce the standby consumption; while it's off, written settings are saved in the device's flash memory instead of RAM

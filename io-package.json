@@ -245,7 +245,7 @@
     "automationTriggerMode": "single",
     "automationTriggerImportStateId": "",
     "automationTriggerExportStateId": "",
-    "evccBatteryModeStateId": "",
+    "useEvccControl": false,
     "evccChargeBlockStateId": ""
   },
   "encryptedNative": [

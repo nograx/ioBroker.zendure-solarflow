@@ -688,6 +688,10 @@ class ZendureSolarflow extends utils.Adapter {
       return;
     }
     if ((0, import_evccControl.isEvccControlState)(this, id)) {
+      if (id === `${this.namespace}.${import_evccControl.EVCC_BATTERY_MODE_STATE}` && !state.ack) {
+        const mode = Number(state.val);
+        void this.setState(id, Number.isFinite(mode) ? mode : state.val, true);
+      }
       void (0, import_evccControl.refreshEvccControl)(this);
       return;
     }

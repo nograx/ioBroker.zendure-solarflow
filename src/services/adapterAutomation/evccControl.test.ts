@@ -1,8 +1,7 @@
 import { expect } from "chai";
 import type { ZendureSolarflow } from "../../main";
 import {
-  EVCC_TIMEOUT_MS,
-  getEvccHeartbeat,
+  EVCC_BATTERY_MODE_STATE,
   getEvccOverride,
   isEvccControlState,
   parseEvccBatteryMode,
@@ -10,9 +9,7 @@ import {
   startEvccControl,
 } from "./evccControl";
 
-const MQTT_MODE = "mqtt.1.evcc.site.batteryMode";
-const MQTT_UPDATED = "mqtt.1.evcc.updated";
-const ADAPTER_MODE = "evcc.0.status.batteryMode";
+const MODE = EVCC_BATTERY_MODE_STATE;
 const BLOCK = "shelly.0.relay.Status";
 const ENABLED = "adapterAutomation.evccControlEnabled";
 const STATUS = "adapterAutomation.evccStatus";
@@ -30,7 +27,7 @@ const createAdapter = (config: Record<string, unknown>) => {
   const log = (level: string) => (message: string) => logs.push(`${level}: ${message}`);
   const adapter = {
     namespace: "zendure-solarflow.0",
-    config: { enableAutomation: true, evccBatteryModeStateId: "", evccChargeBlockStateId: "", ...config },
+    config: { enableAutomation: true, useEvccControl: false, evccChargeBlockStateId: "", ...config },
     log: { debug: log("debug"), info: log("info"), warn: log("warn"), error: log("error") },
     getStateAsync: (id: string) => Promise.resolve(states.get(id)),
     getForeignStateAsync: (id: string) => Promise.resolve(states.get(id)),
@@ -63,23 +60,12 @@ describe("evccControl => parseEvccBatteryMode", () => {
   });
 });
 
-describe("evccControl => getEvccHeartbeat", () => {
-  it("should derive the heartbeat from the battery mode state", () => {
-    expect(getEvccHeartbeat(MQTT_MODE)).to.deep.equal({ type: "timestamp", stateId: MQTT_UPDATED });
-    expect(getEvccHeartbeat(ADAPTER_MODE)).to.deep.equal({
-      type: "connection",
-      stateIds: ["evcc.0.info.connection", "system.adapter.evcc.0.alive"],
-    });
-    expect(getEvccHeartbeat("0_userdata.0.EVCC.battery.mode")).to.equal(undefined);
-  });
-});
-
 describe("evccControl => refreshEvccControl", () => {
-  it("should apply the modes received via MQTT", async () => {
-    const { adapter, put, value } = createAdapter({ evccBatteryModeStateId: MQTT_MODE });
-    put(MQTT_UPDATED, 1);
-    put(MQTT_MODE, "charge", 5 * 60 * 60 * 1000); // only written on a change
+  it("should apply the modes written by evcc", async () => {
+    const { adapter, put, value, subscriptions } = createAdapter({ useEvccControl: true });
+    put(MODE, 3, 5 * 60 * 60 * 1000); // only written on a change
     await startEvccControl(adapter);
+    expect(subscriptions).to.include(MODE);
     expect(value(ENABLED)).to.equal(true);
     expect(value(STATUS)).to.equal("charge");
     expect(getEvccOverride()).to.deep.equal({
@@ -88,62 +74,22 @@ describe("evccControl => refreshEvccControl", () => {
       disableAcCharging: false,
     });
 
-    put(MQTT_MODE, "holddischarge");
+    put(MODE, "2"); // the REST API adapter may write the number as text
     await refreshEvccControl(adapter);
     expect(getEvccOverride()).to.deep.equal({ ...OFF, disableDischarge: true });
 
-    put(MQTT_MODE, "holdcharge");
+    put(MODE, 4);
     await refreshEvccControl(adapter);
     expect(getEvccOverride()).to.deep.equal({ ...OFF, disableAcCharging: true });
 
-    put(MQTT_MODE, "normal");
+    put(MODE, 1);
     await refreshEvccControl(adapter);
     expect(getEvccOverride()).to.deep.equal(OFF);
-  });
-
-  it("should return to normal while evcc is silent and resume afterwards", async () => {
-    const { adapter, put, value, logs } = createAdapter({ evccBatteryModeStateId: MQTT_MODE });
-    put(MQTT_MODE, "charge");
-    put(MQTT_UPDATED, 1, EVCC_TIMEOUT_MS + 1000);
-    await refreshEvccControl(adapter);
-    await refreshEvccControl(adapter);
-    expect(value(STATUS)).to.equal("unavailable");
-    expect(getEvccOverride()).to.deep.equal(OFF);
-    expect(logs.filter((x) => x.startsWith("warn"))).to.have.length(1);
-
-    put(MQTT_UPDATED, 2);
-    await refreshEvccControl(adapter);
-    expect(getEvccOverride().forceAcCharging).to.equal(true);
-  });
-
-  it("should monitor the connection of the evcc adapter", async () => {
-    const { adapter, put, value } = createAdapter({ evccBatteryModeStateId: ADAPTER_MODE });
-    put(ADAPTER_MODE, "holddischarge");
-    put("evcc.0.info.connection", true, EVCC_TIMEOUT_MS * 10);
-    put("system.adapter.evcc.0.alive", true, EVCC_TIMEOUT_MS * 10);
-    await refreshEvccControl(adapter);
-    expect(value(STATUS)).to.equal("holddischarge");
-
-    put("evcc.0.info.connection", false, 60 * 1000);
-    await refreshEvccControl(adapter);
-    expect(value(STATUS)).to.equal("holddischarge");
-
-    put("evcc.0.info.connection", false, EVCC_TIMEOUT_MS + 1000);
-    await refreshEvccControl(adapter);
-    expect(value(STATUS)).to.equal("unavailable");
-
-    put("evcc.0.info.connection", true);
-    put("system.adapter.evcc.0.alive", false, EVCC_TIMEOUT_MS + 1000);
-    await refreshEvccControl(adapter);
-    expect(value(STATUS)).to.equal("unavailable");
   });
 
   it("should not charge from the grid while charging is blocked", async () => {
-    const { adapter, put, value } = createAdapter({
-      evccBatteryModeStateId: "own.mode",
-      evccChargeBlockStateId: BLOCK,
-    });
-    put("own.mode", 3);
+    const { adapter, put, value } = createAdapter({ useEvccControl: true, evccChargeBlockStateId: BLOCK });
+    put(MODE, 3);
     put(BLOCK, true);
     await refreshEvccControl(adapter);
     expect(value(STATUS)).to.equal("chargeBlocked");
@@ -155,8 +101,8 @@ describe("evccControl => refreshEvccControl", () => {
   });
 
   it("should ignore evcc while it is paused", async () => {
-    const { adapter, put, value } = createAdapter({ evccBatteryModeStateId: "own.mode" });
-    put("own.mode", "charge");
+    const { adapter, put, value } = createAdapter({ useEvccControl: true });
+    put(MODE, 3);
     put(ENABLED, false);
     await refreshEvccControl(adapter);
     expect(value(STATUS)).to.equal("paused");
@@ -164,8 +110,8 @@ describe("evccControl => refreshEvccControl", () => {
   });
 
   it("should use normal for a not supported mode and warn once", async () => {
-    const { adapter, put, value, logs } = createAdapter({ evccBatteryModeStateId: "own.mode" });
-    put("own.mode", "discharge");
+    const { adapter, put, value, logs } = createAdapter({ useEvccControl: true });
+    put(MODE, 5);
     await refreshEvccControl(adapter);
     await refreshEvccControl(adapter);
     expect(value(STATUS)).to.equal("normal");
@@ -173,7 +119,7 @@ describe("evccControl => refreshEvccControl", () => {
     expect(logs.filter((x) => x.startsWith("warn"))).to.have.length(1);
   });
 
-  it("should do nothing without a battery mode state", async () => {
+  it("should do nothing while control by evcc is off", async () => {
     const { adapter, subscriptions, value } = createAdapter({});
     await startEvccControl(adapter);
     await refreshEvccControl(adapter);
@@ -181,27 +127,16 @@ describe("evccControl => refreshEvccControl", () => {
     expect(value(STATUS)).to.equal(undefined);
     expect(getEvccOverride()).to.deep.equal(OFF);
   });
-
-  it("should reject the requested mode of the evcc adapter", async () => {
-    const { adapter, put, logs, subscriptions } = createAdapter({
-      evccBatteryModeStateId: "evcc.0.control.batteryMode",
-    });
-    put("evcc.0.control.batteryMode", "charge");
-    await startEvccControl(adapter);
-    await refreshEvccControl(adapter);
-    expect(logs.filter((x) => x.startsWith("error"))).to.have.length(1);
-    expect(subscriptions).to.deep.equal([]);
-    expect(getEvccOverride()).to.deep.equal(OFF);
-  });
 });
 
 describe("evccControl => isEvccControlState", () => {
   it("should only match the states used for the control", () => {
-    const { adapter } = createAdapter({ evccBatteryModeStateId: MQTT_MODE, evccChargeBlockStateId: BLOCK });
-    expect(isEvccControlState(adapter, MQTT_MODE)).to.equal(true);
+    const { adapter } = createAdapter({ useEvccControl: true, evccChargeBlockStateId: BLOCK });
+    expect(isEvccControlState(adapter, `zendure-solarflow.0.${MODE}`)).to.equal(true);
     expect(isEvccControlState(adapter, BLOCK)).to.equal(true);
     expect(isEvccControlState(adapter, `zendure-solarflow.0.${ENABLED}`)).to.equal(true);
     expect(isEvccControlState(adapter, "zendure-solarflow.0.adapterAutomation.automationEnabled")).to.equal(false);
-    expect(isEvccControlState(createAdapter({}).adapter, "")).to.equal(false);
+    expect(isEvccControlState(createAdapter({}).adapter, `zendure-solarflow.0.${MODE}`)).to.equal(false);
+    expect(isEvccControlState(createAdapter({ useEvccControl: true }).adapter, "")).to.equal(false);
   });
 });

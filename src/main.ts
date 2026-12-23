@@ -24,7 +24,12 @@ import {
   stopDeviceAutomation,
 } from "./services/adapterAutomation/adapterAutomation";
 import { startDeviceSummary, stopDeviceSummary } from "./services/deviceSummary";
-import { isEvccControlState, refreshEvccControl, startEvccControl } from "./services/adapterAutomation/evccControl";
+import {
+  EVCC_BATTERY_MODE_STATE,
+  isEvccControlState,
+  refreshEvccControl,
+  startEvccControl,
+} from "./services/adapterAutomation/evccControl";
 import { LocalMqttService } from "./services/mqtt/localMqttService";
 import type { IZenIobDeviceDetails } from "./models/IZenIobDeviceDetails";
 import { CloudMqttService } from "./services/mqtt/cloudMqttService";
@@ -836,6 +841,12 @@ export class ZendureSolarflow extends utils.Adapter {
     }
 
     if (isEvccControlState(this, id)) {
+      // Confirm the battery mode that evcc wrote via the REST API adapter
+      if (id === `${this.namespace}.${EVCC_BATTERY_MODE_STATE}` && !state.ack) {
+        // The REST API adapter may write the number as text
+        const mode = Number(state.val);
+        void this.setState(id, Number.isFinite(mode) ? mode : state.val, true);
+      }
       void refreshEvccControl(this);
       return;
     }

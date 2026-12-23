@@ -15,9 +15,6 @@
   "automationTriggerExportState": "Стан віддачі в мережу",
   "automationTriggerExportStateDesc": "Виберіть стан вашого розумного лічильника з потужністю, що зараз віддається в мережу (число, Вт або кВт, 0 або додатне).",
   "automationTriggerStateNotNumber": "Стан '%s' не можна використовувати як тригер: дозволені лише числові стани (наприклад, потужність мережі розумного лічильника), але його тип — '%s'.",
-  "evccBatteryModeState": "Режим батареї evcc (необов’язково)",
-  "evccBatteryModeStateDesc": "Виберіть поточний режим батареї evcc, щоб evcc керував заряджанням і розряджанням: 'evcc.0.status.batteryMode' адаптера evcc, 'mqtt.0.evcc.site.batteryMode' через MQTT або власний стан із режимом. Залиште порожнім, щоб вимкнути керування через evcc.",
-  "evccBatteryModeStateInvalid": "Стан '%s' не можна використати: виберіть поточний режим батареї evcc (текст або число), наприклад 'evcc.0.status.batteryMode' або 'mqtt.0.evcc.site.batteryMode'.",
   "evccChargeBlockState": "Блокування заряджання від мережі через evcc (необов’язково)",
   "evccChargeBlockStateDesc": "Поки цей стан увімкнено (наприклад, обмеження потужності оператором мережі), батареї не заряджаються від мережі на запит evcc.",
   "buzzerSwitch": "Виведення звуку на HUB",
@@ -80,5 +77,16 @@
   "zenSdkDeviceIpsDesc": "Вкажіть IP-адреси пристроїв zenSDK, якщо їх не вдається знайти через mDNS (наприклад, пристрої в іншому сегменті мережі / VLAN). Пристрій визначається за серійним номером: пристрій, уже відомий із хмари Zendure, зберігає свої стани й керується локально через zenSDK, невідомий пристрій створюється з серійним номером як ключем.",
   "addZenSdkDeviceIp": "Додати IP-адресу",
   "removeZenSdkDeviceIp": "Видалити IP-адресу",
-  "zenSdkDeviceIpInvalid": "Недійсна IP-адреса або ім'я хоста"
+  "zenSdkDeviceIpInvalid": "Недійсна IP-адреса або ім'я хоста",
+  "evccSetupTitle": "Налаштування evcc: значення та керування батареєю через REST API",
+  "evccSetupDesc": "evcc зчитує SOC і потужність заряду/розряду всіх пристроїв (папка adapterAutomation.info) через адаптер REST API і записує свій режим батареї в adapterAutomation.evccBatteryMode. Адаптер evcc чи MQTT не потрібні.",
+  "evccRestApiMissing": "Адаптер REST API (rest-api) не встановлено. Встановіть і запустіть його в адмінці ioBroker у розділі «Адаптери».",
+  "evccRestApiFound": "Адаптер REST API %s працює: %s",
+  "evccRestApiNotRunning": "Адаптер REST API %s встановлено, але він не працює. Запустіть його.",
+  "evccRestApiAuth": "В адаптері REST API увімкнено автентифікацію: вкажіть у блоках auth користувача ioBroker і пароль.",
+  "evccYamlHint": "Додайте це до evcc.yaml (якщо там уже є блок 'site: meters:', додайте лише рядок 'battery: zendure'). Потім перевірте командою 'evcc meter verifybatterymodes'.",
+  "evccYamlCopy": "Копіювати",
+  "evccYamlCopied": "Скопійовано",
+  "useEvccControl": "Керування через evcc",
+  "useEvccControlDesc": "evcc за потреби заряджає батареї від мережі або утримує їхній заряд (включно з оптимізатором). evcc записує свій режим батареї в adapterAutomation.evccBatteryMode, див. налаштування нижче."
 }

@@ -12,7 +12,7 @@ import {
 import { refreshEvccControl } from "./evccControl";
 
 const MINUTE_MS = 60 * 1000;
-const MODE = "own.evccMode";
+const MODE = "adapterAutomation.evccBatteryMode";
 
 describe("adapterAutomation => grid meter outage", () => {
   const states = new Map<string, unknown>();
@@ -57,7 +57,7 @@ describe("adapterAutomation => grid meter outage", () => {
   const ignore = (): void => {};
   const adapter = {
     namespace: "zendure-solarflow.0",
-    config: { enableAutomation: true, evccBatteryModeStateId: MODE },
+    config: { enableAutomation: true, useEvccControl: true },
     log: {
       debug: ignore,
       info: (message: string) => infos.push(message),

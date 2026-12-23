@@ -15,9 +15,6 @@
   "automationTriggerExportState": "Status teruglevering",
   "automationTriggerExportStateDesc": "Selecteer de status van uw slimme meter met het vermogen dat momenteel aan het net wordt teruggeleverd (getal, W of kW, 0 of positief).",
   "automationTriggerStateNotNumber": "De status '%s' kan niet als triggerstatus worden gebruikt: alleen numerieke statussen (bijv. het netvermogen van een slimme meter) zijn toegestaan, maar het type is '%s'.",
-  "evccBatteryModeState": "Batterijmodus van evcc (optioneel)",
-  "evccBatteryModeStateDesc": "Selecteer de huidige batterijmodus van evcc om evcc het laden en ontladen te laten regelen: 'evcc.0.status.batteryMode' van de evcc-adapter, 'mqtt.0.evcc.site.batteryMode' via MQTT of een eigen state met de modus. Laat leeg om de regeling door evcc uit te schakelen.",
-  "evccBatteryModeStateInvalid": "De state '%s' kan niet worden gebruikt: selecteer de huidige batterijmodus van evcc (tekst of getal), bijv. 'evcc.0.status.batteryMode' of 'mqtt.0.evcc.site.batteryMode'.",
   "evccChargeBlockState": "Blokkering van netladen door evcc (optioneel)",
   "evccChargeBlockStateDesc": "Zolang deze state aan is (bijv. vermogensbeperking door de netbeheerder), worden de batterijen niet op verzoek van evcc vanuit het net geladen.",
   "buzzerSwitch": "Geluidsuitvoer op HUB",
@@ -80,5 +77,16 @@
   "zenSdkDeviceIpsDesc": "Voer de IP-adressen van je zenSDK-apparaten in als ze niet via mDNS gevonden kunnen worden (bijv. apparaten in een ander netwerksegment / VLAN). Het apparaat wordt herkend aan zijn serienummer: een apparaat dat al bekend is uit de Zendure-cloud behoudt zijn states en wordt lokaal via zenSDK aangestuurd, een onbekend apparaat wordt aangemaakt met zijn serienummer als sleutel.",
   "addZenSdkDeviceIp": "IP-adres toevoegen",
   "removeZenSdkDeviceIp": "IP-adres verwijderen",
-  "zenSdkDeviceIpInvalid": "Ongeldig IP-adres of ongeldige hostnaam"
+  "zenSdkDeviceIpInvalid": "Ongeldig IP-adres of ongeldige hostnaam",
+  "evccSetupTitle": "evcc instellen: waarden en batterijsturing via REST API",
+  "evccSetupDesc": "evcc leest de SOC en het laad-/ontlaadvermogen van alle apparaten (map adapterAutomation.info) via de REST API-adapter en schrijft zijn batterijmodus naar adapterAutomation.evccBatteryMode. Een evcc-adapter of MQTT is niet nodig.",
+  "evccRestApiMissing": "De REST API-adapter (rest-api) is niet geïnstalleerd. Installeer en start hem in de ioBroker-admin onder Adapters.",
+  "evccRestApiFound": "REST API-adapter %s is actief: %s",
+  "evccRestApiNotRunning": "REST API-adapter %s is geïnstalleerd maar niet actief. Start hem.",
+  "evccRestApiAuth": "In de REST API-adapter is authenticatie actief: vul in de auth-blokken een ioBroker-gebruiker en wachtwoord in.",
+  "evccYamlHint": "Neem dit over in je evcc.yaml (als er al een blok 'site: meters:' is, voeg daar alleen de regel 'battery: zendure' toe). Controleer daarna met 'evcc meter verifybatterymodes'.",
+  "evccYamlCopy": "Kopiëren",
+  "evccYamlCopied": "Gekopieerd",
+  "useEvccControl": "Sturing door evcc",
+  "useEvccControlDesc": "evcc laadt de batterijen indien nodig uit het net of houdt ze vast (incl. optimizer). evcc schrijft zijn batterijmodus naar adapterAutomation.evccBatteryMode, zie de instelling hieronder."
 }
