@@ -115,6 +115,9 @@ const getDeviceState = (device) => {
       disableAcCharging: false,
       feedInSolarOnly: false,
       disableDischarge: false,
+      evccCharging: false,
+      evccDischargeLocked: false,
+      evccSurplusLocked: false,
       name: "",
       soc: 0,
       minSoc: 0,
@@ -283,12 +286,13 @@ const isFeedInSolarOnly = async (adapter, device) => {
   const state = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.feedInSolarOnly`);
   return (state == null ? void 0 : state.val) === true;
 };
-const isDischargeDisabled = async (adapter, device) => {
-  if ((0, import_evccControl.getEvccOverride)().disableDischarge) {
-    return true;
-  }
-  const state = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.disableDischarge`);
-  return (state == null ? void 0 : state.val) === true;
+const refreshDischargeSwitch = async (adapter, device) => {
+  var _a;
+  const state = getDeviceState(device);
+  const isSwitchOn = ((_a = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.disableDischarge`)) == null ? void 0 : _a.val) === true;
+  const isDemandedByEvcc = (0, import_evccControl.getEvccOverride)().disableDischarge;
+  state.disableDischarge = isSwitchOn || isDemandedByEvcc;
+  state.evccDischargeLocked = isDemandedByEvcc && !isSwitchOn;
 };
 const applyMaxLimit = (state) => {
   if (state.disableDischarge && state.solarInputPower <= SOLAR_ONLY_THRESHOLD_W) {
@@ -353,6 +357,8 @@ const refreshChargeSwitches = async (adapter, device) => {
   const evcc = (0, import_evccControl.getEvccOverride)();
   state.forceAcCharging = (isForceAcChargingSet || evcc.forceAcCharging && device.canChargeByAc) && !isAcChargingDisabledSet;
   state.disableAcCharging = isAcChargingDisabledSet || evcc.disableAcCharging && !state.forceAcCharging;
+  state.evccCharging = state.forceAcCharging && !isForceAcChargingSet;
+  state.evccSurplusLocked = state.disableAcCharging && !isAcChargingDisabledSet;
   if (isForceAcChargingSet && isAcChargingDisabledSet) {
     if (!forceAcChargingConflicts.has(id)) {
       forceAcChargingConflicts.add(id);
@@ -457,7 +463,8 @@ const checkGridMeter = async (adapter) => {
       }
       if (state.forceAcCharging && state.soc < 100) {
         const isCharging = await forceChargeWithoutGridMeter(adapter, device, generation);
-        await publishDeviceTask(adapter, device, isCharging ? "forceCharging" : "chargeBlocked", false);
+        const task = state.evccCharging ? isCharging ? "evccCharging" : "evccWaitingToCharge" : isCharging ? "forceCharging" : "chargeBlocked";
+        await publishDeviceTask(adapter, device, task, false);
       } else {
         await releaseDeviceToZero(adapter, device, "Grid meter sends no values");
         await publishDeviceStatus(adapter, device, import_deviceStatus.DEVICE_STATUS_GRID_METER_SILENT);
@@ -545,7 +552,7 @@ const updateAutomationDeviceMetrics = async (adapter) => {
     const chargeMaxLimitState = await adapter.getStateAsync(`${id}.chargeMaxLimit`);
     state.chargeMaxLimit = (chargeMaxLimitState == null ? void 0 : chargeMaxLimitState.val) != null ? Number(chargeMaxLimitState.val) : device.maxInputLimit;
     state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
-    state.disableDischarge = await isDischargeDisabled(adapter, device);
+    await refreshDischargeSwitch(adapter, device);
     applyMaxLimit(state);
     if (canFeedIn(state) !== couldFeedIn) {
       adapter.log.debug(
@@ -664,7 +671,7 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       await refreshChargeSwitches(adapter, device);
       state.acChargingAllowed = await isAcChargingAllowed(adapter, device);
       state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
-      state.disableDischarge = await isDischargeDisabled(adapter, device);
+      await refreshDischargeSwitch(adapter, device);
       const solarInputPowerState = await adapter.getStateAsync(`${id}.solarInputPower`);
       state.solarInputPower = (solarInputPowerState == null ? void 0 : solarInputPowerState.val) != null ? Number(solarInputPowerState.val) : 0;
       applyMaxLimit(state);
@@ -1112,14 +1119,17 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
     const getDeviceTask = (device, state, isChargeBlocked) => {
       const minLimit = getMinLimit(device);
       if (isChargeBlocked) {
-        return "chargeBlocked";
+        return state.evccCharging ? "evccWaitingToCharge" : "chargeBlocked";
       }
       if (state.newLimit > 0) {
-        return state.newLimit === minLimit ? "standby" : "feedIn";
+        if (state.newLimit === minLimit) {
+          return "standby";
+        }
+        return state.evccDischargeLocked ? "evccSolarOnly" : "feedIn";
       }
       if (state.newLimit < 0) {
         if (state.forceAcCharging) {
-          return "forceCharging";
+          return state.evccCharging ? "evccCharging" : "forceCharging";
         }
         return state.newLimit === -minLimit ? "chargeKeepAlive" : "surplusCharging";
       }
@@ -1132,11 +1142,14 @@ const runZeroFeedInAutomation = async (adapter, currentGridMeterValue) => {
       if (canSurplusCharge(device) && !state.forceAcCharging && otherDevices.includes(device)) {
         return "waitingForSurplus";
       }
+      if (state.evccSurplusLocked && (device.isAcOnly || state.acChargingAllowed)) {
+        return "evccSurplusLocked";
+      }
       if (isAtMinSoc(state)) {
         return "atMinSoc";
       }
       if (state.maxLimit <= 0 && state.disableDischarge) {
-        return "dischargeDisabled";
+        return state.evccDischargeLocked ? "evccDischargeLocked" : "dischargeDisabled";
       }
       if (state.maxLimit <= 0) {
         return "noOutputHeadroom";

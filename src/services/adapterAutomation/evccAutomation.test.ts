@@ -142,6 +142,39 @@ describe("adapterAutomation => control by evcc", () => {
     expect(getTotalFeedIn(await runWithMode("holddischarge", 700))).to.equal(0);
   });
 
+  // Status code without the lead device flag (see deviceStatus.ts)
+  const taskOf = (deviceKey: string): number => {
+    const code = Number(states.get(`test.${deviceKey}.adapterAutomation.status`));
+    return code - (code % 10);
+  };
+
+  it("should report in the status of each device what it does on demand of evcc", async () => {
+    clock.tick(60 * 1000);
+    await runWithMode("charge", 300);
+    expect(taskOf("hybrid")).to.equal(140); // charging from the grid, demanded by evcc
+    expect(taskOf("acOnly")).to.equal(140);
+    expect(taskOf("hub")).to.equal(170); // can't charge by AC: discharge locked by evcc
+    expect(taskOf("excluded")).to.not.equal(140); // its own 'disableAcCharging' has priority
+
+    await runWithMode("holddischarge", 300);
+    expect(taskOf("hybrid")).to.equal(170);
+    expect(taskOf("hub")).to.equal(170);
+
+    // Grid export: the AC-only device would charge from surplus, but evcc blocks it
+    for (let i = 0; i < 3; i++) {
+      await runWithMode("holdcharge", -400);
+    }
+    expect(taskOf("acOnly")).to.equal(180);
+
+    // Without a demand of evcc the regular codes are back
+    for (let i = 0; i < 3; i++) {
+      await runWithMode("normal", 400);
+    }
+    for (const device of devices) {
+      expect(taskOf(device.deviceKey)).to.be.below(140);
+    }
+  });
+
   it("should never change the switches of the devices", () => {
     for (const device of devices) {
       expect(states.has(`test.${device.deviceKey}.adapterAutomation.forceAcCharging`)).to.equal(false);

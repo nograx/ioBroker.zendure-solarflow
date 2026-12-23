@@ -166,7 +166,7 @@ describe("adapterAutomation => grid meter outage", () => {
     states.set(MODE, "charge");
     await runMinutes(10);
     expect(commands).to.deep.equal([]);
-    expect(statusOf("a")).to.equal(50);
+    expect(statusOf("a")).to.equal(140); // charging demanded by evcc
     states.set(MODE, "normal");
     await runMinutes(1);
     expect(commands).to.deep.equal(["a=0"]);
@@ -176,7 +176,7 @@ describe("adapterAutomation => grid meter outage", () => {
     states.set(MODE, "charge");
     await runMinutes(5);
     expect(commands).to.deep.equal(["a=0"]);
-    expect(statusOf("a")).to.equal(60);
+    expect(statusOf("a")).to.equal(150); // waiting before the charge demanded by evcc
     await runMinutes(1);
     expect(commands).to.deep.equal(["a=0", "a=-1200"]);
     states.set("watchdog.a.electricLevel", 100);

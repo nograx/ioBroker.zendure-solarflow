@@ -221,6 +221,12 @@ interface IAutomationDeviceState {
    * feedInSolarOnly, but its maxLimit is 0 at or below SOLAR_ONLY_THRESHOLD_W (see applyMaxLimit).
    */
   disableDischarge: boolean;
+  /** Whether evcc (and not the device's own switches) currently makes it charge from the grid. */
+  evccCharging: boolean;
+  /** Whether evcc (and not the device's own switch) currently blocks discharging. */
+  evccDischargeLocked: boolean;
+  /** Whether evcc (and not the device's own switch) currently blocks charging from surplus. */
+  evccSurplusLocked: boolean;
   /** Device's 'name' state, refreshed by updateAutomationDeviceMetrics; empty until first read. */
   name: string;
   soc: number;
@@ -336,6 +342,9 @@ const getDeviceState = (device: ZenIobDevice): IAutomationDeviceState => {
       disableAcCharging: false,
       feedInSolarOnly: false,
       disableDischarge: false,
+      evccCharging: false,
+      evccDischargeLocked: false,
+      evccSurplusLocked: false,
       name: "",
       soc: 0,
       minSoc: 0,
@@ -650,13 +659,14 @@ const isFeedInSolarOnly = async (adapter: ZendureSolarflow, device: ZenIobDevice
   return state?.val === true;
 };
 
-// Set by the device's switch or demanded by evcc (see evccControl).
-const isDischargeDisabled = async (adapter: ZendureSolarflow, device: ZenIobDevice): Promise<boolean> => {
-  if (getEvccOverride().disableDischarge) {
-    return true;
-  }
-  const state = await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.disableDischarge`);
-  return state?.val === true;
+// Refreshes whether discharging is disabled: by the device's switch or demanded by evcc (see evccControl).
+const refreshDischargeSwitch = async (adapter: ZendureSolarflow, device: ZenIobDevice): Promise<void> => {
+  const state = getDeviceState(device);
+  const isSwitchOn =
+    (await adapter.getStateAsync(`${deviceId(device)}.adapterAutomation.disableDischarge`))?.val === true;
+  const isDemandedByEvcc = getEvccOverride().disableDischarge;
+  state.disableDischarge = isSwitchOn || isDemandedByEvcc;
+  state.evccDischargeLocked = isDemandedByEvcc && !isSwitchOn;
 };
 
 // Sets the effective maxLimit from configuredMaxLimit: with feedInSolarOnly or disableDischarge and a solar input
@@ -770,6 +780,9 @@ const refreshChargeSwitches = async (adapter: ZendureSolarflow, device: ZenIobDe
   state.forceAcCharging =
     (isForceAcChargingSet || (evcc.forceAcCharging && device.canChargeByAc)) && !isAcChargingDisabledSet;
   state.disableAcCharging = isAcChargingDisabledSet || (evcc.disableAcCharging && !state.forceAcCharging);
+  // For the device status: what the device does (or doesn't do) only because of evcc
+  state.evccCharging = state.forceAcCharging && !isForceAcChargingSet;
+  state.evccSurplusLocked = state.disableAcCharging && !isAcChargingDisabledSet;
   if (isForceAcChargingSet && isAcChargingDisabledSet) {
     if (!forceAcChargingConflicts.has(id)) {
       forceAcChargingConflicts.add(id);
@@ -926,7 +939,14 @@ export const checkGridMeter = async (adapter: ZendureSolarflow): Promise<void> =
 
       if (state.forceAcCharging && state.soc < 100) {
         const isCharging = await forceChargeWithoutGridMeter(adapter, device, generation);
-        await publishDeviceTask(adapter, device, isCharging ? "forceCharging" : "chargeBlocked", false);
+        const task = state.evccCharging
+          ? isCharging
+            ? "evccCharging"
+            : "evccWaitingToCharge"
+          : isCharging
+            ? "forceCharging"
+            : "chargeBlocked";
+        await publishDeviceTask(adapter, device, task, false);
       } else {
         await releaseDeviceToZero(adapter, device, "Grid meter sends no values");
         await publishDeviceStatus(adapter, device, DEVICE_STATUS_GRID_METER_SILENT);
@@ -1090,7 +1110,7 @@ export const updateAutomationDeviceMetrics = async (adapter: ZendureSolarflow): 
     state.chargeMaxLimit = chargeMaxLimitState?.val != null ? Number(chargeMaxLimitState.val) : device.maxInputLimit;
 
     state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
-    state.disableDischarge = await isDischargeDisabled(adapter, device);
+    await refreshDischargeSwitch(adapter, device);
     applyMaxLimit(state);
 
     if (canFeedIn(state) !== couldFeedIn) {
@@ -1323,7 +1343,7 @@ export const runZeroFeedInAutomation = async (
       await refreshChargeSwitches(adapter, device);
       state.acChargingAllowed = await isAcChargingAllowed(adapter, device);
       state.feedInSolarOnly = await isFeedInSolarOnly(adapter, device);
-      state.disableDischarge = await isDischargeDisabled(adapter, device);
+      await refreshDischargeSwitch(adapter, device);
 
       const solarInputPowerState = await adapter.getStateAsync(`${id}.solarInputPower`);
       state.solarInputPower = solarInputPowerState?.val != null ? Number(solarInputPowerState.val) : 0;
@@ -2062,14 +2082,17 @@ export const runZeroFeedInAutomation = async (
       const minLimit = getMinLimit(device);
 
       if (isChargeBlocked) {
-        return "chargeBlocked";
+        return state.evccCharging ? "evccWaitingToCharge" : "chargeBlocked";
       }
       if (state.newLimit > 0) {
-        return state.newLimit === minLimit ? "standby" : "feedIn";
+        if (state.newLimit === minLimit) {
+          return "standby";
+        }
+        return state.evccDischargeLocked ? "evccSolarOnly" : "feedIn";
       }
       if (state.newLimit < 0) {
         if (state.forceAcCharging) {
-          return "forceCharging";
+          return state.evccCharging ? "evccCharging" : "forceCharging";
         }
         return state.newLimit === -minLimit ? "chargeKeepAlive" : "surplusCharging";
       }
@@ -2082,11 +2105,15 @@ export const runZeroFeedInAutomation = async (
       if (canSurplusCharge(device) && !state.forceAcCharging && otherDevices.includes(device)) {
         return "waitingForSurplus";
       }
+      // Would wait for surplus, but evcc blocks charging from surplus
+      if (state.evccSurplusLocked && (device.isAcOnly || state.acChargingAllowed)) {
+        return "evccSurplusLocked";
+      }
       if (isAtMinSoc(state)) {
         return "atMinSoc";
       }
       if (state.maxLimit <= 0 && state.disableDischarge) {
-        return "dischargeDisabled";
+        return state.evccDischargeLocked ? "evccDischargeLocked" : "dischargeDisabled";
       }
       if (state.maxLimit <= 0) {
         return "noOutputHeadroom";

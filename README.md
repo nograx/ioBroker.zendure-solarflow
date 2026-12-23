@@ -141,24 +141,30 @@ Per device (`<productKey>.<deviceKey>.adapterAutomation.*`):
 
 Status codes of `<device>.adapterAutomation.status`. The labels (`common.states`) are in the ioBroker system language (German or English). The lead device variant of a task is its code + 1 (`code % 10 === 1`).
 
-| Code        | Status                                                                                 |
-| ----------- | -------------------------------------------------------------------------------------- |
-| `0`         | Automation disabled globally                                                           |
-| `1`         | Automation disabled for this device                                                    |
-| `2`         | Waiting for a change of the automation trigger state                                   |
-| `3`         | Stopped, the grid meter sends no values (see `gridMeterTimeout`)                       |
-| `10`/`11`   | Feeding in                                                                             |
-| `20`/`21`   | Standby                                                                                |
-| `30`/`31`   | Charging from surplus                                                                  |
-| `40`/`41`   | Holding the charge keep-alive                                                          |
-| `50`/`51`   | Force charging                                                                         |
-| `60`/`61`   | Waiting before charging may start (see `minIdleBeforeCharge`)                          |
-| `70`/`71`   | Waiting for surplus charging                                                           |
-| `80`/`81`   | Fully charged, idle                                                                    |
-| `90`/`91`   | Idle                                                                                   |
-| `100`/`101` | Idle, battery at minimum SOC (`minSoc`)                                                |
-| `110`/`111` | Idle, no output power available (`suggestedInverseMaxPower` or `inverseMaxPower` is 0) |
-| `120`/`121` | Idle, SOC calibration running (`socStatus` is 1)                                       |
+| Code        | Status                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `0`         | Automation disabled globally                                                                 |
+| `1`         | Automation disabled for this device                                                          |
+| `2`         | Waiting for a change of the automation trigger state                                         |
+| `3`         | Stopped, the grid meter sends no values (see `gridMeterTimeout`)                             |
+| `10`/`11`   | Feeding in                                                                                   |
+| `20`/`21`   | Standby                                                                                      |
+| `30`/`31`   | Charging from surplus                                                                        |
+| `40`/`41`   | Holding the charge keep-alive                                                                |
+| `50`/`51`   | Force charging                                                                               |
+| `60`/`61`   | Waiting before charging may start (see `minIdleBeforeCharge`)                                |
+| `70`/`71`   | Waiting for surplus charging                                                                 |
+| `80`/`81`   | Fully charged, idle                                                                          |
+| `90`/`91`   | Idle                                                                                         |
+| `100`/`101` | Idle, battery at minimum SOC (`minSoc`)                                                      |
+| `110`/`111` | Idle, no output power available (`suggestedInverseMaxPower` or `inverseMaxPower` is 0)       |
+| `120`/`121` | Idle, SOC calibration running (`socStatus` is 1)                                             |
+| `130`/`131` | Idle, battery discharge disabled (`disableDischarge`)                                        |
+| `140`/`141` | Charging from the grid, demanded by evcc (mode `charge`)                                     |
+| `150`/`151` | Waiting before charging from the grid demanded by evcc may start (see `minIdleBeforeCharge`) |
+| `160`/`161` | Feeding in solar power only, discharge locked by evcc (modes `holddischarge` and `charge`)   |
+| `170`/`171` | Idle, discharge locked by evcc (modes `holddischarge` and `charge`)                          |
+| `180`/`181` | Idle, charging from surplus locked by evcc (mode `holdcharge`)                               |
 
 ### Sum of all devices
 
@@ -222,7 +228,7 @@ evcc can also write the mode via MQTT instead of the REST API (`batterymode` wit
 | `holdcharge` (4)                      | No AC charging from surplus. Solar input connected directly to a device can't be blocked and still charges it  |
 | `discharge` (5), `unknown` (0), other | Not supported, treated like `normal` (with a warning in the log)                                               |
 
-evcc's demand is applied on top of the switches of each device, the switches themselves are not changed. They have priority: `disableAcCharging` excludes an AC-only device from grid charging by evcc.
+evcc's demand is applied on top of the switches of each device, the switches themselves are not changed. `adapterAutomation.status` of each device shows when it acts on demand of evcc (codes `140`-`181`); if its own switch has the same effect, the regular code is shown. They have priority: `disableAcCharging` excludes an AC-only device from grid charging by evcc.
 
 ⚠️ evcc only writes the mode when it changes, so the adapter can't detect if evcc stops running. The last mode stays active until evcc writes a new one. To stop it by hand, set `evccControlEnabled` to `false`.
 

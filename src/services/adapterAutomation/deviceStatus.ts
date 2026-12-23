@@ -13,7 +13,13 @@ export type DeviceTask =
   | "atMinSoc"
   | "noOutputHeadroom"
   | "calibrating"
-  | "dischargeDisabled";
+  | "dischargeDisabled"
+  // Like the tasks above, but only because of a demand of evcc (see evccControl)
+  | "evccCharging"
+  | "evccWaitingToCharge"
+  | "evccSolarOnly"
+  | "evccDischargeLocked"
+  | "evccSurplusLocked";
 
 type StatusLanguage = "en" | "de";
 
@@ -38,6 +44,11 @@ const DEVICE_TASK_CODES: Record<DeviceTask, number> = {
   noOutputHeadroom: 110,
   calibrating: 120,
   dischargeDisabled: 130,
+  evccCharging: 140,
+  evccWaitingToCharge: 150,
+  evccSolarOnly: 160,
+  evccDischargeLocked: 170,
+  evccSurplusLocked: 180,
 };
 
 // Labels for the status codes, in the ioBroker system language (English fallback). Deliberately without power
@@ -68,6 +79,11 @@ const DEVICE_STATUS_TEXTS: Record<
       noOutputHeadroom: "Idle, no output power available",
       calibrating: "Idle, SOC calibration running",
       dischargeDisabled: "Idle, battery discharge disabled",
+      evccCharging: "Charging from the grid, demanded by evcc",
+      evccWaitingToCharge: "Waiting before charging from the grid demanded by evcc may start",
+      evccSolarOnly: "Feeding in solar power only, discharge locked by evcc",
+      evccDischargeLocked: "Idle, discharge locked by evcc",
+      evccSurplusLocked: "Idle, charging from surplus locked by evcc",
     },
     leadSuffix: " (lead device)",
     automationDisabled: "Automation disabled globally",
@@ -90,6 +106,11 @@ const DEVICE_STATUS_TEXTS: Record<
       noOutputHeadroom: "Inaktiv, keine Ausgangsleistung verfügbar",
       calibrating: "Inaktiv, SOC-Kalibrierung läuft",
       dischargeDisabled: "Inaktiv, Entladen des Akkus deaktiviert",
+      evccCharging: "Lädt aus dem Netz, angefordert von evcc",
+      evccWaitingToCharge: "Wartet, bevor das von evcc angeforderte Laden aus dem Netz beginnen darf",
+      evccSolarOnly: "Speist nur Solarleistung ein, Entladen durch evcc gesperrt",
+      evccDischargeLocked: "Inaktiv, Entladen durch evcc gesperrt",
+      evccSurplusLocked: "Inaktiv, Laden aus Überschuss durch evcc gesperrt",
     },
     leadSuffix: " (führendes Gerät)",
     automationDisabled: "Automatisierung global deaktiviert",
