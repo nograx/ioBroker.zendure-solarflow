@@ -283,9 +283,10 @@ function Settings(props: SettingsProps) {
         maxWidth: 800,
         // The admin's materialize.css colors every focused button blue ('.m button:focus'), which hides the text of
         // the selected tab and leaves a blue background on icon buttons after a click
-        "& .MuiTab-root:focus, & .MuiIconButton-root:focus, & .MuiButton-outlined:focus, & .MuiButton-text:focus": {
-          backgroundColor: "transparent",
-        },
+        "& .MuiTab-root:focus, & .MuiIconButton-root:focus, & .MuiButton-outlined:focus, & .MuiButton-text:focus, & .MuiToggleButton-root:focus:not(.Mui-selected)":
+          {
+            backgroundColor: "transparent",
+          },
       }}
     >
       {/* Donate */}

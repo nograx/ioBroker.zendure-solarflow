@@ -207,7 +207,7 @@ Setup:
 
 1. Install and start the REST API adapter.
 2. In the adapter settings, tab **Automation & Calculations**, turn on **Control by evcc**.
-3. Open **Set up evcc**: it shows whether the REST API adapter is installed and running, and a ready-made `evcc.yaml` with the address of your ioBroker, the capacity of your batteries and `scale: -1` for the power (evcc: positive = discharging, adapter: positive = charging). Add it to your `evcc.yaml` and check it with `evcc meter verifybatterymodes`.
+3. Open **Set up evcc**: it shows whether the REST API adapter is installed and running, and a ready-made `evcc.yaml` with the address of your ioBroker, the capacity of your batteries and `scale: -1` for the power (evcc: positive = discharging, adapter: positive = charging). Choose where you configure evcc: on the **evcc settings page** (add a battery, "User-defined device") only the attributes of the meter are pasted - pasting `meters:` and `site:` there fails with "invalid keys: meters, site". For the **evcc.yaml** the meter and the `site` block are shown. Check it with `evcc meter verifybatterymodes`.
 4. Optional: select a state that blocks grid charging by evcc while it is on, e.g. a contact for the power limitation by the grid operator (§14a EnWG in Germany).
 
 evcc can also write the mode via MQTT instead of the REST API (`batterymode` with `source: mqtt`), if your MQTT adapter writes it to `adapterAutomation.evccBatteryMode`.

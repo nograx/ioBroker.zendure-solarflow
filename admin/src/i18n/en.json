@@ -88,5 +88,8 @@
   "evccYamlCopy": "Copy",
   "evccYamlCopied": "Copied",
   "useEvccControl": "Control by evcc",
-  "useEvccControlDesc": "evcc charges the batteries from the grid or saves them on demand (incl. optimizer). evcc writes its battery mode to adapterAutomation.evccBatteryMode, see the setup below."
+  "useEvccControlDesc": "evcc charges the batteries from the grid or saves them on demand (incl. optimizer). evcc writes its battery mode to adapterAutomation.evccBatteryMode, see the setup below.",
+  "evccFormatUi": "evcc settings page",
+  "evccFormatFile": "evcc.yaml",
+  "evccYamlHintUi": "In evcc under Settings, add a battery, choose 'User-defined device' and paste this. Then check it with 'evcc meter verifybatterymodes'."
 }

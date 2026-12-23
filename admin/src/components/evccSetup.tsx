@@ -1,9 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Typography } from "@mui/material";
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Alert,
+  Box,
+  Button,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import type { GenericApp } from "@iobroker/adapter-react-v5";
-import { I18n } from "@iobroker/adapter-react-v5";
+import { I18n, Utils } from "@iobroker/adapter-react-v5";
 
 interface EvccSetupProps {
   app: GenericApp;
@@ -36,15 +46,28 @@ const EVCC_MODES: [number, string][] = [
 const ADAPTER_NAME = "zendure-solarflow";
 
 /**
- * Builds the evcc configuration (evcc.yaml) for a custom battery meter, which reads the sum of all devices and writes
- * evcc's battery mode via the REST API adapter.
+ * Where the configuration is entered in evcc: 'ui' = settings page of evcc (battery, user-defined device), which
+ * only takes the attributes of the meter; 'file' = evcc.yaml, which needs the meter and the site.
+ */
+type EvccConfigFormat = "ui" | "file";
+
+/**
+ * Builds the evcc configuration for a custom battery meter, which reads the sum of all devices and writes evcc's
+ * battery mode via the REST API adapter.
  *
+ * @param format where the configuration is entered in evcc
  * @param baseUrl URL of the REST API adapter, e.g. 'http://192.168.1.10:8093'
  * @param namespace namespace of this adapter instance, e.g. 'zendure-solarflow.0'
  * @param capacityKWh capacity of all batteries, undefined if not known yet
  * @param auth whether the REST API adapter requires authentication
  */
-const buildEvccYaml = (baseUrl: string, namespace: string, capacityKWh: number | undefined, auth: boolean): string => {
+const buildEvccYaml = (
+  format: EvccConfigFormat,
+  baseUrl: string,
+  namespace: string,
+  capacityKWh: number | undefined,
+  auth: boolean,
+): string => {
   const state = (id: string): string => `${baseUrl}/v1/state/${namespace}.${id}`;
   const authLines = (indent: string): string[] =>
     auth
@@ -56,30 +79,38 @@ const buildEvccYaml = (baseUrl: string, namespace: string, capacityKWh: number |
         ]
       : [];
 
+  const meter = [
+    `capacity: ${capacityKWh ?? 0} # kWh${capacityKWh == null ? ", please enter the capacity of your batteries" : ""}`,
+    "power: # evcc: positive = discharging, the adapter: positive = charging",
+    "  source: http",
+    `  uri: ${state("adapterAutomation.info.packPower")}/plain`,
+    "  scale: -1",
+    ...authLines("  "),
+    "soc:",
+    "  source: http",
+    `  uri: ${state("adapterAutomation.info.electricLevel")}/plain`,
+    ...authLines("  "),
+    "batterymode:",
+    "  source: switch",
+    "  switch:",
+    ...EVCC_MODES.flatMap(([value, name]) => [
+      `    - case: ${value} # ${name}`,
+      "      set:",
+      "        source: http",
+      `        uri: ${state("adapterAutomation.evccBatteryMode")}?value=${value}`,
+      ...authLines("        "),
+    ]),
+  ];
+
+  if (format === "ui") {
+    return `${meter.join("\n")}\n`;
+  }
+
   return [
     "meters:",
     "  - name: zendure",
     "    type: custom",
-    `    capacity: ${capacityKWh ?? 0} # kWh${capacityKWh == null ? ", please enter the capacity of your batteries" : ""}`,
-    "    power: # evcc: positive = discharging, the adapter: positive = charging",
-    "      source: http",
-    `      uri: ${state("adapterAutomation.info.packPower")}/plain`,
-    "      scale: -1",
-    ...authLines("      "),
-    "    soc:",
-    "      source: http",
-    `      uri: ${state("adapterAutomation.info.electricLevel")}/plain`,
-    ...authLines("      "),
-    "    batterymode:",
-    "      source: switch",
-    "      switch:",
-    ...EVCC_MODES.flatMap(([value, name]) => [
-      `        - case: ${value} # ${name}`,
-      "          set:",
-      "            source: http",
-      `            uri: ${state("adapterAutomation.evccBatteryMode")}?value=${value}`,
-      ...authLines("            "),
-    ]),
+    ...meter.map((line) => `    ${line}`),
     "",
     "site:",
     "  meters:",
@@ -98,6 +129,7 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
   const [restApi, setRestApi] = useState<RestApiInfo | null | undefined>(undefined);
   const [capacityKWh, setCapacityKWh] = useState<number | undefined>(undefined);
   const [copied, setCopied] = useState(false);
+  const [format, setFormat] = useState<EvccConfigFormat>("ui");
 
   const instance = (props.app as unknown as { instance?: number }).instance ?? 0;
   const namespace = `${ADAPTER_NAME}.${instance}`;
@@ -154,15 +186,13 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
   }, [props.app, namespace]);
 
   const baseUrl = restApi?.baseUrl ?? `http://${window.location.hostname}:8093`;
-  const yaml = buildEvccYaml(baseUrl, namespace, capacityKWh, !!restApi?.auth);
+  const yaml = buildEvccYaml(format, baseUrl, namespace, capacityKWh, !!restApi?.auth);
 
-  const copyYaml = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(yaml);
+  const copyYaml = (): void => {
+    // navigator.clipboard is not available in the admin's iframe without https, Utils falls back to execCommand
+    if (Utils.copyToClipboard(yaml)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // clipboard not available (e.g. no https): the text can still be selected and copied by hand
     }
   };
 
@@ -196,8 +226,18 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
           </Alert>
         )}
 
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={format}
+          onChange={(_event, value: EvccConfigFormat | null) => value && setFormat(value)}
+          sx={{ mb: 1 }}
+        >
+          <ToggleButton value="ui">{I18n.t("evccFormatUi")}</ToggleButton>
+          <ToggleButton value="file">{I18n.t("evccFormatFile")}</ToggleButton>
+        </ToggleButtonGroup>
         <Typography variant="body2" sx={{ mb: 1 }}>
-          {I18n.t("evccYamlHint")}
+          {I18n.t(format === "ui" ? "evccYamlHintUi" : "evccYamlHint")}
         </Typography>
         <Box
           component="pre"
@@ -214,7 +254,7 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
         >
           {yaml}
         </Box>
-        <Button size="small" variant="outlined" startIcon={<ContentCopyIcon />} onClick={() => void copyYaml()}>
+        <Button size="small" variant="outlined" startIcon={<ContentCopyIcon />} onClick={copyYaml}>
           {I18n.t(copied ? "evccYamlCopied" : "evccYamlCopy")}
         </Button>
       </AccordionDetails>

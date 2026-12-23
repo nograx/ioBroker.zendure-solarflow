@@ -88,5 +88,8 @@
   "evccYamlCopy": "Copiar",
   "evccYamlCopied": "Copiado",
   "useEvccControl": "Controlo pelo evcc",
-  "useEvccControlDesc": "O evcc carrega as baterias pela rede ou retém-nas quando necessário (incl. otimizador). O evcc escreve o seu modo de bateria em adapterAutomation.evccBatteryMode, veja a configuração abaixo."
+  "useEvccControlDesc": "O evcc carrega as baterias pela rede ou retém-nas quando necessário (incl. otimizador). O evcc escreve o seu modo de bateria em adapterAutomation.evccBatteryMode, veja a configuração abaixo.",
+  "evccFormatUi": "Página de definições do evcc",
+  "evccFormatFile": "evcc.yaml",
+  "evccYamlHintUi": "No evcc, em Definições, adicione uma bateria, escolha 'Dispositivo definido pelo utilizador' e cole isto. Depois verifique com 'evcc meter verifybatterymodes'."
 }

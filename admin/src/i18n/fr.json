@@ -88,5 +88,8 @@
   "evccYamlCopy": "Copier",
   "evccYamlCopied": "Copié",
   "useEvccControl": "Pilotage par evcc",
-  "useEvccControlDesc": "evcc charge les batteries depuis le réseau ou les préserve selon les besoins (y compris l'optimiseur). evcc écrit son mode batterie dans adapterAutomation.evccBatteryMode, voir la configuration ci-dessous."
+  "useEvccControlDesc": "evcc charge les batteries depuis le réseau ou les préserve selon les besoins (y compris l'optimiseur). evcc écrit son mode batterie dans adapterAutomation.evccBatteryMode, voir la configuration ci-dessous.",
+  "evccFormatUi": "Page de réglages d'evcc",
+  "evccFormatFile": "evcc.yaml",
+  "evccYamlHintUi": "Dans evcc, sous Réglages, ajoutez une batterie, choisissez « Appareil défini par l'utilisateur » et collez ceci. Vérifiez ensuite avec 'evcc meter verifybatterymodes'."
 }

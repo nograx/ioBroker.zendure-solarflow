@@ -88,5 +88,8 @@
   "evccYamlCopy": "Kopiuj",
   "evccYamlCopied": "Skopiowano",
   "useEvccControl": "Sterowanie przez evcc",
-  "useEvccControlDesc": "evcc w razie potrzeby ładuje baterie z sieci lub wstrzymuje ich rozładowanie (wraz z optymalizatorem). evcc zapisuje swój tryb baterii w adapterAutomation.evccBatteryMode, patrz konfiguracja poniżej."
+  "useEvccControlDesc": "evcc w razie potrzeby ładuje baterie z sieci lub wstrzymuje ich rozładowanie (wraz z optymalizatorem). evcc zapisuje swój tryb baterii w adapterAutomation.evccBatteryMode, patrz konfiguracja poniżej.",
+  "evccFormatUi": "Strona ustawień evcc",
+  "evccFormatFile": "evcc.yaml",
+  "evccYamlHintUi": "W evcc w Ustawieniach dodaj baterię, wybierz 'Urządzenie zdefiniowane przez użytkownika' i wklej to. Następnie sprawdź poleceniem 'evcc meter verifybatterymodes'."
 }

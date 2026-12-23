@@ -88,5 +88,8 @@
   "evccYamlCopy": "Kopiëren",
   "evccYamlCopied": "Gekopieerd",
   "useEvccControl": "Sturing door evcc",
-  "useEvccControlDesc": "evcc laadt de batterijen indien nodig uit het net of houdt ze vast (incl. optimizer). evcc schrijft zijn batterijmodus naar adapterAutomation.evccBatteryMode, zie de instelling hieronder."
+  "useEvccControlDesc": "evcc laadt de batterijen indien nodig uit het net of houdt ze vast (incl. optimizer). evcc schrijft zijn batterijmodus naar adapterAutomation.evccBatteryMode, zie de instelling hieronder.",
+  "evccFormatUi": "evcc-instellingenpagina",
+  "evccFormatFile": "evcc.yaml",
+  "evccYamlHintUi": "Voeg in evcc onder Instellingen een batterij toe, kies 'Door gebruiker gedefinieerd apparaat' en plak dit. Controleer daarna met 'evcc meter verifybatterymodes'."
 }

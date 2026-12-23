@@ -88,5 +88,8 @@
   "evccYamlCopy": "Копировать",
   "evccYamlCopied": "Скопировано",
   "useEvccControl": "Управление через evcc",
-  "useEvccControlDesc": "evcc при необходимости заряжает батареи от сети или удерживает их заряд (включая оптимизатор). evcc записывает свой режим батареи в adapterAutomation.evccBatteryMode, см. настройку ниже."
+  "useEvccControlDesc": "evcc при необходимости заряжает батареи от сети или удерживает их заряд (включая оптимизатор). evcc записывает свой режим батареи в adapterAutomation.evccBatteryMode, см. настройку ниже.",
+  "evccFormatUi": "Страница настроек evcc",
+  "evccFormatFile": "evcc.yaml",
+  "evccYamlHintUi": "В evcc в разделе «Настройки» добавьте батарею, выберите «Пользовательское устройство» и вставьте это. Затем проверьте командой 'evcc meter verifybatterymodes'."
 }
