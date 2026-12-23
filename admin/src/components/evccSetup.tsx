@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import type { GenericApp } from "@iobroker/adapter-react-v5";
 import { I18n, Utils } from "@iobroker/adapter-react-v5";
 
@@ -223,7 +224,10 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
   return (
     <Accordion variant="outlined" disableGutters sx={{ mt: 1 }}>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-        <Typography variant="body1">{I18n.t("evccSetupTitle")}</Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <InfoOutlinedIcon color="info" fontSize="small" />
+          <Typography variant="body1">{I18n.t("evccSetupTitle")}</Typography>
+        </Box>
       </AccordionSummary>
       <AccordionDetails>
         <Typography variant="body2" sx={{ mb: 1.5 }}>
