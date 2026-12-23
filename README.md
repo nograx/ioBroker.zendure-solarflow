@@ -86,7 +86,7 @@ Both tools force the default MQTT port (1883, or 8883 with SSL) and require auth
 
 To control charging/feed-in via script or Blockly, use the **`setDeviceAutomationInOutLimit`** control parameter - it controls the device without writing to flash memory. Negative values trigger charging from grid.
 
-Optional for zenSDK devices: the adapter setting **Turn off smartMode in standby** (default off) turns `smartMode` off once the limit has been 0 for 10 minutes. ⚠️ This writes the mode to the device's flash memory, but may reduce the standby consumption. `smartMode` is turned on again before the next limit is set.
+Optional for zenSDK devices: the adapter setting **Turn off smartMode in standby** (default off) turns `smartMode` off once the limit has been 0 for 10 minutes. This may reduce the standby consumption. While `smartMode` is off, the device saves written settings (e.g. input or output limit, also from your own scripts) in its flash memory instead of RAM. `smartMode` is turned on again before the next limit is set.
 
 ## Adapter Automation (Zero Feed-In Control)
 
@@ -160,6 +160,28 @@ Status codes of `<device>.adapterAutomation.status`. The labels (`common.states`
 | `110`/`111` | Idle, no output power available (`suggestedInverseMaxPower` or `inverseMaxPower` is 0) |
 | `120`/`121` | Idle, SOC calibration running (`socStatus` is 1)                                       |
 
+### Sum of all devices
+
+`zendure-solarflow.X.adapterAutomation.info.*` contains the values of all devices summed up. It's updated at most every 2 seconds when a device value changes, and every minute. It's calculated even if the automation is turned off. Smart meters and devices that are offline (`wifiState` = 0) are left out.
+
+| State             | Description                                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `electricLevel`   | SOC in %, weighted by the capacity of each device. A device whose battery type is unknown counts with `calculations.energyWhMax`, otherwise like an average device. |
+| `capacityWh`      | Capacity of all batteries in Wh (only devices with known capacity).                                                                                                 |
+| `energyWh`        | Energy in all batteries in Wh (SOC × capacity).                                                                                                                     |
+| `packPower`       | Charge/discharge power of all batteries in W, positive = charging (same as the device state).                                                                       |
+| `outputPackPower` | Charge power of all batteries in W.                                                                                                                                 |
+| `packInputPower`  | Discharge power of all batteries in W.                                                                                                                              |
+| `outputHomePower` | Output power to the home in W.                                                                                                                                      |
+| `gridInputPower`  | Grid input power (charging from the grid) in W.                                                                                                                     |
+| `solarInputPower` | Solar input power in W.                                                                                                                                             |
+| `chargeMaxLimit`  | Highest acceptable charge power (`chargeMaxLimit`) of all devices in W.                                                                                             |
+| `inverseMaxPower` | Maximum output power (`inverseMaxPower`) of all devices in W.                                                                                                       |
+| `remainOutTime`   | Time until all batteries reach their `minSoc` at the current discharge power, empty if not discharging or more than 48 h.                                           |
+| `remainInputTime` | Time until all batteries reach their `socSet` at the current charge power, empty if not charging or more than 48 h.                                                 |
+| `devicesOnline`   | Number of devices in the sum.                                                                                                                                       |
+| `devicesTotal`    | Number of devices (without smart meters).                                                                                                                           |
+
 ### How it works
 
 - **PI controller:** The required output is calculated from the current home usage (grid power + current output) plus a PI correction towards the setpoint. Within a small dead band (setpoint to setpoint + 10 W) nothing is changed, to avoid constant adjustments.
@@ -213,10 +235,11 @@ For more details and for information on how to disable error reporting, see the 
 
 ### **WORK IN PROGRESS**
 
+- New folder `adapterAutomation.info` with the values of all devices summed up (SOC weighted by capacity, capacity, energy, charge/discharge, home output, grid input and solar power, max. charge and output power, remaining times)
 - Adapter automation: New optional control by evcc - select the battery mode state of evcc (evcc adapter, MQTT or own state) in the adapter settings, and the automation charges from the grid or saves the battery on demand of evcc
 - Adapter automation: If the grid meter sends no values for 5 minutes (new state `gridMeterTimeout`), all devices are set to 0 W until it's back, instead of keeping their last limit. Grid charging continues
 - Adapter automation: `disableDischarge`, `forceAcCharging`, `disableAcCharging`, `feedInSolarOnly` and evcc's battery mode are now also applied while the grid power is within the target range (before, the devices kept their limit until it left that range)
-- zenSDK devices: New setting to turn `smartMode` off after 10 minutes in standby (limit 0 W), off by default. This writes to the device's flash memory, but may reduce the standby consumption
+- zenSDK devices: New setting to turn `smartMode` off after 10 minutes in standby (limit 0 W), off by default. This may reduce the standby consumption; while it's off, written settings are saved in the device's flash memory instead of RAM
 - Adapter settings are now divided into two tabs: connection, and automation & calculations
 - zenSDK devices: `acMode` is no longer reset to 0 in standby (limit 0 W). 0 is not officially supported by zenSDK
 - Adapter automation: The unit of the trigger state is now taken into account - values in kW are converted to W (W is assumed if the state has no unit)

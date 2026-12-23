@@ -23,6 +23,7 @@ import {
   stopAdapterAutomation,
   stopDeviceAutomation,
 } from "./services/adapterAutomation/adapterAutomation";
+import { startDeviceSummary, stopDeviceSummary } from "./services/deviceSummary";
 import { isEvccControlState, refreshEvccControl, startEvccControl } from "./services/adapterAutomation/evccControl";
 import { LocalMqttService } from "./services/mqtt/localMqttService";
 import type { IZenIobDeviceDetails } from "./models/IZenIobDeviceDetails";
@@ -170,6 +171,9 @@ export class ZendureSolarflow extends utils.Adapter {
 
     this.setState("info.errorMessage", "", true);
     this.setState("info.connection", false, true);
+
+    // Sum of all devices in 'adapterAutomation.info', also without the automation
+    await startDeviceSummary(this);
 
     if (this.config.enableAutomation) {
       await this.extendObject("adapterAutomation", {
@@ -718,6 +722,8 @@ export class ZendureSolarflow extends utils.Adapter {
       if (this.refreshAccessTokenInterval) {
         this.clearInterval(this.refreshAccessTokenInterval);
       }
+
+      stopDeviceSummary(this);
 
       // Scheduler beenden
       if (this.resetValuesJob) {

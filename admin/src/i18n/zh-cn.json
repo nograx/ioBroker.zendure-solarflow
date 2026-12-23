@@ -50,7 +50,7 @@
   "remainOutTime": "剩余输出时间",
   "removeDevice": "移除设备",
   "resetSmartModeInStandby": "待机时关闭 smartMode（zenSDK 设备，当 setDeviceAutomationInOutLimit 持续 10 分钟为 0 时）",
-  "resetSmartModeInStandbyDesc": "警告：该模式会被写入设备的闪存，可能缩短其使用寿命。但待机功耗可能会降低。",
+  "resetSmartModeInStandbyDesc": "可降低待机功耗。提示：smartMode 关闭期间，设备会将写入的设置（例如输入或输出限制）保存到闪存而不是内存中。在自动化设置下一个限制之前，smartMode 会重新开启。",
   "sectionAutomation": "自动化",
   "tabAutomation": "自动化与计算",
   "sectionConnection": "连接",

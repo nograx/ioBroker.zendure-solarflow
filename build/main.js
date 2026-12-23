@@ -35,6 +35,7 @@ var utils = __toESM(require("@iobroker/adapter-core"));
 var import_zenWebService = require("./services/zenWebService");
 var import_jobSchedule = require("./services/jobSchedule");
 var import_adapterAutomation = require("./services/adapterAutomation/adapterAutomation");
+var import_deviceSummary = require("./services/deviceSummary");
 var import_evccControl = require("./services/adapterAutomation/evccControl");
 var import_localMqttService = require("./services/mqtt/localMqttService");
 var import_cloudMqttService = require("./services/mqtt/cloudMqttService");
@@ -156,6 +157,7 @@ class ZendureSolarflow extends utils.Adapter {
     });
     this.setState("info.errorMessage", "", true);
     this.setState("info.connection", false, true);
+    await (0, import_deviceSummary.startDeviceSummary)(this);
     if (this.config.enableAutomation) {
       await this.extendObject("adapterAutomation", {
         type: "channel",
@@ -599,6 +601,7 @@ class ZendureSolarflow extends utils.Adapter {
       if (this.refreshAccessTokenInterval) {
         this.clearInterval(this.refreshAccessTokenInterval);
       }
+      (0, import_deviceSummary.stopDeviceSummary)(this);
       if (this.resetValuesJob) {
         this.resetValuesJob.cancel();
         this.resetValuesJob = void 0;

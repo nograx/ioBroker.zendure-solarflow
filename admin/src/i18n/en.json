@@ -46,7 +46,7 @@
   "authKey": "Authorization Cloud Key",
   "usrPwd": "Username & password",
   "resetSmartModeInStandby": "Turn off smartMode in standby (zenSDK devices, when setDeviceAutomationInOutLimit has been 0 for 10 minutes)",
-  "resetSmartModeInStandbyDesc": "Warning: The mode is then written to the device's flash memory, which may shorten its lifespan. In return, the standby consumption may be lower.",
+  "resetSmartModeInStandbyDesc": "May reduce the standby consumption. Note: While smartMode is off, the device saves written settings (e.g. input or output limit) in its flash memory instead of RAM. smartMode is turned on again before the automation sets the next limit.",
   "useZenSDK": "Use zenSDK (if supported by device)",
   "useMdnsDiscovery": "Add devices found via mDNS discovery (zenSDK-compatible devices not yet known)",
   "useAddionalLocalMqtt": "Use additional local MQTT server",

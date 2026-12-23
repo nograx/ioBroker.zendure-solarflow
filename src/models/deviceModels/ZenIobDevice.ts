@@ -20,6 +20,7 @@ import { allStates } from "../../constants/sensorStates/allStates";
 import { scheduleJob, type Job } from "node-schedule";
 import { getDeviceStatusStates } from "../../services/adapterAutomation/deviceStatus";
 import { zenSdkHttpAgent } from "../../services/zenSdkHttp";
+import { SUMMARY_SOURCE_STATES, scheduleDeviceSummaryUpdate } from "../../services/deviceSummary";
 
 // Settings that control the per-device zenSDK polling schedule, exposed as writable states
 // in the '<productKey>.<deviceKey>.settings' folder.
@@ -1685,6 +1686,10 @@ export class ZenIobDevice {
     const currentValue = await this.adapter.getStateAsync(stateId);
 
     await this.adapter?.setState(stateId, val, true);
+
+    if (currentValue?.val != val && SUMMARY_SOURCE_STATES.has(state)) {
+      scheduleDeviceSummaryUpdate(this.adapter);
+    }
 
     if (currentValue?.val != val && state != "wifiState") {
       // Set lastUpdate for deviceKey if a value was changed!

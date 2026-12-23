@@ -50,7 +50,7 @@
   "remainOutTime": "Tiempo de salida restante",
   "removeDevice": "Quitar dispositivo",
   "resetSmartModeInStandby": "Desactivar smartMode en espera (dispositivos zenSDK, cuando setDeviceAutomationInOutLimit lleva 10 minutos en 0)",
-  "resetSmartModeInStandbyDesc": "Atención: el modo se escribe entonces en la memoria flash del dispositivo, lo que puede acortar su vida útil. A cambio, el consumo en espera puede ser menor.",
+  "resetSmartModeInStandbyDesc": "Puede reducir el consumo en espera. Nota: mientras smartMode esté desactivado, el dispositivo guarda los ajustes escritos (p. ej. límite de entrada o salida) en la memoria flash en lugar de la RAM. smartMode se vuelve a activar antes de que la automatización fije el siguiente límite.",
   "sectionAutomation": "Automatización",
   "tabAutomation": "Automatización y cálculos",
   "sectionConnection": "Conexión",

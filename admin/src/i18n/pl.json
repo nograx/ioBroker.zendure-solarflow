@@ -50,7 +50,7 @@
   "remainOutTime": "Pozostały czas wyjściowy",
   "removeDevice": "Usuń urządzenie",
   "resetSmartModeInStandby": "Wyłącz smartMode w trybie czuwania (urządzenia zenSDK, gdy setDeviceAutomationInOutLimit od 10 minut wynosi 0)",
-  "resetSmartModeInStandbyDesc": "Uwaga: tryb jest wtedy zapisywany w pamięci flash urządzenia, co może skrócić jej żywotność. W zamian zużycie energii w trybie czuwania może być niższe.",
+  "resetSmartModeInStandbyDesc": "Może obniżyć zużycie energii w trybie czuwania. Uwaga: dopóki smartMode jest wyłączony, urządzenie zapisuje przesłane ustawienia (np. limit wejścia lub wyjścia) w pamięci flash zamiast w RAM. Przed ustawieniem kolejnego limitu przez automatyzację smartMode jest ponownie włączany.",
   "sectionAutomation": "Automatyzacja",
   "tabAutomation": "Automatyzacja i obliczenia",
   "sectionConnection": "Połączenie",

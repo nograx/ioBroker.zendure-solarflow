@@ -286,7 +286,17 @@ function Settings(props: SettingsProps) {
   const isSeparateTriggerStates = props.native.automationTriggerMode === "separate";
 
   return (
-    <Box sx={{ margin: 2.5, maxWidth: 800 }}>
+    <Box
+      sx={{
+        margin: 2.5,
+        maxWidth: 800,
+        // The admin's materialize.css colors every focused button blue ('.m button:focus'), which hides the text of
+        // the selected tab and leaves a blue background on icon buttons after a click
+        "& .MuiTab-root:focus, & .MuiIconButton-root:focus, & .MuiButton-outlined:focus, & .MuiButton-text:focus": {
+          backgroundColor: "transparent",
+        },
+      }}
+    >
       {/* Donate */}
       <Box sx={{ mb: 3 }}>
         <Typography variant="h6" sx={{ mb: 1 }}>
@@ -512,31 +522,6 @@ function Settings(props: SettingsProps) {
 
         {activeTab === "automation" && (
           <>
-            {/* Section: Calculations & Power Management */}
-            {renderSection(
-              I18n.t("sectionPowerManagement"),
-              <Stack spacing={0.5}>
-                <Box>{renderCheckbox("useCalculation", "useCalculation")}</Box>
-                <Box>
-                  {renderCheckbox("useLowVoltageBlock", "useLowVoltageBlock")}
-                  {props.native.useLowVoltageBlock && (
-                    <Box sx={{ pl: 3.5 }}>
-                      {renderCheckbox("forceShutdownOnLowVoltage", "forceShutdownOnLowVoltage")}
-                      {props.native.forceShutdownOnLowVoltage && (
-                        <Box sx={{ pl: 3.5 }}>
-                          <Box>
-                            <FormLabel>{I18n.t("dischargeLimit")}:</FormLabel>
-                            <Box>{renderInput("dischargeLimit", "number")}</Box>
-                          </Box>
-                          {renderCheckbox("fullChargeIfNeeded", "fullChargeIfNeeded")}
-                        </Box>
-                      )}
-                    </Box>
-                  )}
-                </Box>
-              </Stack>,
-            )}
-
             {/* Section: Automation */}
             {renderSection(
               I18n.t("sectionAutomation"),
@@ -586,6 +571,31 @@ function Settings(props: SettingsProps) {
                       renderStateSelect("evccChargeBlockStateId", "evccChargeBlockState", "evccChargeBlockStateDesc")}
                   </>
                 )}
+              </Stack>,
+            )}
+
+            {/* Section: Calculations & Power Management */}
+            {renderSection(
+              I18n.t("sectionPowerManagement"),
+              <Stack spacing={0.5}>
+                <Box>{renderCheckbox("useCalculation", "useCalculation")}</Box>
+                <Box>
+                  {renderCheckbox("useLowVoltageBlock", "useLowVoltageBlock")}
+                  {props.native.useLowVoltageBlock && (
+                    <Box sx={{ pl: 3.5 }}>
+                      {renderCheckbox("forceShutdownOnLowVoltage", "forceShutdownOnLowVoltage")}
+                      {props.native.forceShutdownOnLowVoltage && (
+                        <Box sx={{ pl: 3.5 }}>
+                          <Box>
+                            <FormLabel>{I18n.t("dischargeLimit")}:</FormLabel>
+                            <Box>{renderInput("dischargeLimit", "number")}</Box>
+                          </Box>
+                          {renderCheckbox("fullChargeIfNeeded", "fullChargeIfNeeded")}
+                        </Box>
+                      )}
+                    </Box>
+                  )}
+                </Box>
               </Stack>,
             )}
           </>

@@ -20,7 +20,7 @@
   "global": "Global (Zendure App Cloud)",
   "local": "Lokaler Mqtt Server",
   "resetSmartModeInStandby": "smartMode im Standby ausschalten (zenSDK-Geräte, wenn setDeviceAutomationInOutLimit 10 Minuten auf 0 steht)",
-  "resetSmartModeInStandbyDesc": "Achtung: Der Modus wird dann in den Flash-Speicher des Geräts geschrieben, was dessen Lebensdauer verringern kann. Dafür sinkt ggf. der Standby-Verbrauch.",
+  "resetSmartModeInStandbyDesc": "Kann den Standby-Verbrauch senken. Hinweis: Solange smartMode aus ist, speichert das Gerät geschriebene Einstellungen (z. B. Ein- oder Ausgangslimit) im Flash-Speicher statt im RAM. Vor dem nächsten Limit der Automatisierung wird smartMode wieder eingeschaltet.",
   "zenSdkOnly": "Nur zenSDK (mDNS / IP, keine Cloud und kein MQTT)",
   "localMqttAcceptSelfSignedSSL": "Selbst signiertes Zertifikat erlauben",
   "localMqttSSL": "SSL (port 8883) benutzen",

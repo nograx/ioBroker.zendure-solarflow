@@ -50,7 +50,7 @@
   "remainOutTime": "Temps de sortie restant",
   "removeDevice": "Supprimer l'appareil",
   "resetSmartModeInStandby": "Désactiver smartMode en veille (appareils zenSDK, lorsque setDeviceAutomationInOutLimit est à 0 depuis 10 minutes)",
-  "resetSmartModeInStandbyDesc": "Attention : le mode est alors écrit dans la mémoire flash de l'appareil, ce qui peut réduire sa durée de vie. En contrepartie, la consommation en veille peut être plus faible.",
+  "resetSmartModeInStandbyDesc": "Peut réduire la consommation en veille. Remarque : tant que smartMode est désactivé, l'appareil enregistre les réglages écrits (p. ex. limite d'entrée ou de sortie) dans sa mémoire flash au lieu de la RAM. smartMode est réactivé avant que l'automatisation ne définisse la limite suivante.",
   "sectionAutomation": "Automatisation",
   "tabAutomation": "Automatisation et calculs",
   "sectionConnection": "Connexion",

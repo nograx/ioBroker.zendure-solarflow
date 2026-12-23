@@ -43,6 +43,7 @@ var import_allStates = require("../../constants/sensorStates/allStates");
 var import_node_schedule = require("node-schedule");
 var import_deviceStatus = require("../../services/adapterAutomation/deviceStatus");
 var import_zenSdkHttp = require("../../services/zenSdkHttp");
+var import_deviceSummary = require("../../services/deviceSummary");
 const zenSdkPollingSettingsStates = [
   {
     title: "zenSDKPollingEnabled",
@@ -1421,6 +1422,9 @@ class ZenIobDevice {
     await (0, import_processDeviceProperties.ensureState)(this, state, val);
     const currentValue = await this.adapter.getStateAsync(stateId);
     await ((_a = this.adapter) == null ? void 0 : _a.setState(stateId, val, true));
+    if ((currentValue == null ? void 0 : currentValue.val) != val && import_deviceSummary.SUMMARY_SOURCE_STATES.has(state)) {
+      (0, import_deviceSummary.scheduleDeviceSummaryUpdate)(this.adapter);
+    }
     if ((currentValue == null ? void 0 : currentValue.val) != val && state != "wifiState") {
       await ((_b = this.adapter) == null ? void 0 : _b.setState(`${this.productKey}.${this.deviceKey}.lastUpdate`, (/* @__PURE__ */ new Date()).getTime(), true));
       const currentWifiState = await this.adapter.getStateAsync(`${this.productKey}.${this.deviceKey}.wifiState`);
