@@ -20,6 +20,7 @@ import { allStates } from "../../constants/sensorStates/allStates";
 import { scheduleJob, type Job } from "node-schedule";
 import { getDeviceStatusStates } from "../../services/adapterAutomation/deviceStatus";
 import { zenSdkHttpAgent } from "../../services/zenSdkHttp";
+import { ZenSdkRequestScheduler } from "../../helpers/zenSdkRequestScheduler";
 import { SUMMARY_SOURCE_STATES, scheduleDeviceSummaryUpdate } from "../../services/deviceSummary";
 
 // Settings that control the per-device zenSDK polling schedule, exposed as writable states
@@ -117,6 +118,18 @@ export class ZenIobDevice {
   /** Per-device zenSDK polling job, scheduled with the interval configured in 'settings.ZenSDKPollingInverval'. */
   private zenSdkPollingJob?: Job;
   private zenSdkPollingIntervalSeconds?: number;
+
+  /** Sends commands and queries of zenSDK one after another, with a quiet time after each command. */
+  private readonly zenSdkScheduler = new ZenSdkRequestScheduler(
+    (signal) => this.fetchZenSdkProperties(signal),
+    {
+      now: () => Date.now(),
+      setTimer: (callback, ms) => this.adapter.setTimeout(callback, ms),
+      clearTimer: (handle) => this.adapter.clearTimeout(handle as ioBroker.Timeout),
+    },
+    // No query after a command if the polling is disabled for this device
+    () => this.zenSdkPollingJob !== undefined,
+  );
 
   /** Last value written to 'adapterAutomation.suggestedInverseMaxPower', used as ramp start point. */
   private rampedInverseMaxPower?: number;
@@ -689,7 +702,17 @@ export class ZenIobDevice {
     }
   }
 
+  /**
+   * Queries the current values of the device via zenSDK. Waits for the quiet time after a command, see
+   * ZenSdkRequestScheduler.
+   *
+   * @returns whether the device answered
+   */
   public getZenSdkProperties(): Promise<boolean> {
+    return this.zenSdkScheduler.requestPoll();
+  }
+
+  private fetchZenSdkProperties(signal: AbortSignal): Promise<boolean> {
     if (Date.now() < this.zenSdkPausedUntil) {
       this.adapter.log.debug(
         `[getZenSdkProperties] Skipping poll for device ${this.deviceKey}, paused until ${new Date(
@@ -709,6 +732,8 @@ export class ZenIobDevice {
         headers: headers,
         timeout: 4000,
         httpAgent: zenSdkHttpAgent,
+        // Aborted when a command is sent to the device
+        signal,
       };
 
       return axios
@@ -752,6 +777,11 @@ export class ZenIobDevice {
           return true;
         })
         .catch((error) => {
+          if (signal.aborted) {
+            // Aborted for a command, not an error of the device
+            return false;
+          }
+
           this.zenSdkErrorCount++;
 
           if (this.zenSdkErrorCount <= ZenIobDevice.ZEN_SDK_MAX_ERROR_LOGS) {
@@ -840,6 +870,7 @@ export class ZenIobDevice {
 
   /** Cancels the per-device zenSDK polling job, if one is running. Called on adapter unload. */
   public stopZenSdkPollingSchedule(): void {
+    this.zenSdkScheduler.stop();
     if (this.zenSdkPollingJob) {
       this.zenSdkPollingJob.cancel();
       this.zenSdkPollingJob = undefined;
@@ -983,6 +1014,8 @@ export class ZenIobDevice {
           this.adapter.log.warn(
             `[retryAxiosPost] Request failed (attempt ${attempt}/${maxRetries}), retrying... Error: ${error instanceof Error ? error.message : String(error)}`,
           );
+          // Short pause, an immediate retry rarely helps a busy device
+          await new Promise<void>((resolve) => this.adapter.setTimeout(resolve, 500));
         }
       }
     }
@@ -1006,14 +1039,18 @@ export class ZenIobDevice {
         httpAgent: zenSdkHttpAgent,
       };
 
-      return this.axiosPostWithRetry(
-        `http://${this.ipAddress}/properties/write`,
-        {
-          sn: this.snNumber, // Required
-          properties: JSON.parse(properties),
-        },
-        config,
-      )
+      // Sent via the scheduler, so it doesn't overlap with a query of the current values
+      return this.zenSdkScheduler
+        .write(() =>
+          this.axiosPostWithRetry(
+            `http://${this.ipAddress}/properties/write`,
+            {
+              sn: this.snNumber, // Required
+              properties: JSON.parse(properties),
+            },
+            config,
+          ),
+        )
         .then((response) => {
           this.adapter.log.debug(
             `[writeZenSdkProperties] Successfully wrote properties for device ${this.deviceKey} with zenSDK: ${properties} / status: ${response.status}`,
