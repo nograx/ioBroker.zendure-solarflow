@@ -93,5 +93,6 @@
   "evccFormatFile": "evcc.yaml",
   "evccYamlHintUi": "In evcc under Settings, add a battery, choose 'User-defined device' and paste this. Then check it with 'evcc meter verifybatterymodes'.",
   "evccRestApiFoundExtension": "REST API adapter %s runs as extension of %s: %s",
-  "evccRestApiWebNotRunning": "REST API adapter %s runs as extension of %s, but that is not running or disabled. Please start it."
+  "evccRestApiWebNotRunning": "REST API adapter %s runs as extension of %s, but that is not running or disabled. Please start it.",
+  "evccRestApiNotSimpleApi": "Important: The adapter \"rest-api\" is required. The older adapter \"simple-api\" doesn't work, as its URLs and answers differ from the YAML."
 }

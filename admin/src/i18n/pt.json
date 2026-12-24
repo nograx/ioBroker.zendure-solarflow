@@ -93,5 +93,6 @@
   "evccFormatFile": "evcc.yaml",
   "evccYamlHintUi": "No evcc, em Definições, adicione uma bateria, escolha 'Dispositivo definido pelo utilizador' e cole isto. Depois verifique com 'evcc meter verifybatterymodes'.",
   "evccRestApiFoundExtension": "O adaptador REST API %s funciona como extensão de %s: %s",
-  "evccRestApiWebNotRunning": "O adaptador REST API %s funciona como extensão de %s, mas essa instância não está em execução ou está desativada. Inicie-a."
+  "evccRestApiWebNotRunning": "O adaptador REST API %s funciona como extensão de %s, mas essa instância não está em execução ou está desativada. Inicie-a.",
+  "evccRestApiNotSimpleApi": "Importante: é necessário o adaptador \"rest-api\". O adaptador mais antigo \"simple-api\" não funciona, pois os seus endereços e respostas não correspondem ao YAML."
 }

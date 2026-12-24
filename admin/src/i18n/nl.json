@@ -93,5 +93,6 @@
   "evccFormatFile": "evcc.yaml",
   "evccYamlHintUi": "Voeg in evcc onder Instellingen een batterij toe, kies 'Door gebruiker gedefinieerd apparaat' en plak dit. Controleer daarna met 'evcc meter verifybatterymodes'.",
   "evccRestApiFoundExtension": "REST API-adapter %s draait als extensie van %s: %s",
-  "evccRestApiWebNotRunning": "REST API-adapter %s draait als extensie van %s, maar die is niet actief of uitgeschakeld. Start deze."
+  "evccRestApiWebNotRunning": "REST API-adapter %s draait als extensie van %s, maar die is niet actief of uitgeschakeld. Start deze.",
+  "evccRestApiNotSimpleApi": "Belangrijk: de adapter \"rest-api\" is vereist. De oudere adapter \"simple-api\" werkt niet, omdat de adressen en antwoorden niet bij de YAML passen."
 }

@@ -93,5 +93,6 @@
   "evccFormatFile": "evcc.yaml",
   "evccYamlHintUi": "У evcc у розділі «Налаштування» додайте батарею, виберіть «Пристрій користувача» і вставте це. Потім перевірте командою 'evcc meter verifybatterymodes'.",
   "evccRestApiFoundExtension": "Адаптер REST API %s працює як розширення %s: %s",
-  "evccRestApiWebNotRunning": "Адаптер REST API %s працює як розширення %s, але цей екземпляр не працює або вимкнений. Запустіть його."
+  "evccRestApiWebNotRunning": "Адаптер REST API %s працює як розширення %s, але цей екземпляр не працює або вимкнений. Запустіть його.",
+  "evccRestApiNotSimpleApi": "Важливо: потрібен адаптер «rest-api». Старіший адаптер «simple-api» не підходить, оскільки його адреси та відповіді не відповідають YAML."
 }

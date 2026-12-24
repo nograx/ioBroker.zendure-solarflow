@@ -93,5 +93,6 @@
   "evccFormatFile": "evcc.yaml",
   "evccYamlHintUi": "W evcc w Ustawieniach dodaj baterię, wybierz 'Urządzenie zdefiniowane przez użytkownika' i wklej to. Następnie sprawdź poleceniem 'evcc meter verifybatterymodes'.",
   "evccRestApiFoundExtension": "Adapter REST API %s działa jako rozszerzenie %s: %s",
-  "evccRestApiWebNotRunning": "Adapter REST API %s działa jako rozszerzenie %s, ale ta instancja nie działa lub jest wyłączona. Uruchom ją."
+  "evccRestApiWebNotRunning": "Adapter REST API %s działa jako rozszerzenie %s, ale ta instancja nie działa lub jest wyłączona. Uruchom ją.",
+  "evccRestApiNotSimpleApi": "Ważne: wymagany jest adapter „rest-api”. Starszy adapter „simple-api” nie działa, ponieważ jego adresy i odpowiedzi nie pasują do YAML."
 }

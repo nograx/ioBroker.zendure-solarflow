@@ -93,5 +93,6 @@
   "evccFormatFile": "evcc.yaml",
   "evccYamlHintUi": "在 evcc 的“设置”中添加电池，选择“用户自定义设备”并粘贴以下内容。然后用 'evcc meter verifybatterymodes' 检查。",
   "evccRestApiFoundExtension": "REST API 适配器 %s 作为 %s 的扩展运行：%s",
-  "evccRestApiWebNotRunning": "REST API 适配器 %s 作为 %s 的扩展运行，但该实例未运行或已禁用。请启动它。"
+  "evccRestApiWebNotRunning": "REST API 适配器 %s 作为 %s 的扩展运行，但该实例未运行或已禁用。请启动它。",
+  "evccRestApiNotSimpleApi": "重要：需要使用 \"rest-api\" 适配器。较旧的 \"simple-api\" 适配器无法使用，因为其地址和响应与 YAML 不匹配。"
 }

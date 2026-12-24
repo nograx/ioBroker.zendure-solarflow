@@ -213,7 +213,7 @@ evcc can only charge the battery from the grid or lock discharging if it can con
 
 Setup:
 
-1. Install and start the REST API adapter.
+1. Install and start the REST API adapter (`rest-api`). The older `simple-api` adapter does not work, as its URLs and answers differ from the ready-made YAML.
 2. In the adapter settings, tab **Automation & Calculations**, turn on **Control by evcc**.
 3. Open **Set up evcc**: it shows whether the REST API adapter is installed and running, and a ready-made `evcc.yaml` with the address of your ioBroker, the capacity of your batteries and `scale: -1` for the power (evcc: positive = discharging, adapter: positive = charging). Choose where you configure evcc: on the **evcc settings page** (add a battery, "User-defined device") only the attributes of the meter are pasted - pasting `meters:` and `site:` there fails with "invalid keys: meters, site". For the **evcc.yaml** the meter and the `site` block are shown. Check it with `evcc meter verifybatterymodes`.
 4. Optional: select a state that blocks grid charging by evcc while it is on, e.g. a contact for the power limitation by the grid operator (§14a EnWG in Germany).
@@ -248,6 +248,7 @@ For more details and for information on how to disable error reporting, see the 
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
 ### 7.0.0 (2026-12-24)
 
 - Adapter automation: New optional control by evcc - all devices appear in evcc as one controllable battery via the REST API adapter (ready-made evcc.yaml in the adapter settings), and the automation charges from the grid or saves the battery on demand of evcc. The evcc optimizer is integrated this way: its decisions when to charge the battery from the grid or to save it are carried out by the adapter

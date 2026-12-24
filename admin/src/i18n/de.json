@@ -93,5 +93,6 @@
   "evccFormatFile": "evcc.yaml",
   "evccYamlHintUi": "In evcc unter Einstellungen eine Batterie hinzufügen, 'Benutzerdefiniertes Gerät' wählen und dies einfügen. Danach mit 'evcc meter verifybatterymodes' prüfen.",
   "evccRestApiFoundExtension": "REST-API-Adapter %s läuft als Erweiterung von %s: %s",
-  "evccRestApiWebNotRunning": "REST-API-Adapter %s läuft als Erweiterung von %s, diese Instanz läuft aber nicht oder ist deaktiviert. Bitte starten."
+  "evccRestApiWebNotRunning": "REST-API-Adapter %s läuft als Erweiterung von %s, diese Instanz läuft aber nicht oder ist deaktiviert. Bitte starten.",
+  "evccRestApiNotSimpleApi": "Wichtig: Benötigt wird der Adapter „rest-api“. Der ältere Adapter „simple-api“ funktioniert nicht, da seine Adressen und Antworten nicht zum YAML passen."
 }

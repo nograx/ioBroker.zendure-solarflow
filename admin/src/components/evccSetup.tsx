@@ -252,6 +252,10 @@ function EvccSetup(props: EvccSetupProps): React.JSX.Element {
           </Alert>
         )}
 
+        <Alert severity="info" sx={{ mb: 1.5 }}>
+          {I18n.t("evccRestApiNotSimpleApi")}
+        </Alert>
+
         {restApi?.auth && (
           <Alert severity="info" sx={{ mb: 1.5 }}>
             {I18n.t("evccRestApiAuth")}
